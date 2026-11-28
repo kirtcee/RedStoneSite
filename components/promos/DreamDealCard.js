@@ -111,7 +111,7 @@ export default function DreamDealCard() {
         <img className="dr-img dr-img--bottle" src="/images/drinks/2l-coke.webp" alt="" />
         <img className="dr-img dr-img--back" src="/images/pizzas/angled/veggie-lover.webp" alt="" />
         <img className="dr-img dr-img--front" src="/images/pizzas/angled/pepperoni.webp" alt="" />
-        <img className="dr-img dr-img--wings" src="/images/wings/plate-6.webp" alt="" />
+        <img className="dr-img dr-img--wings" src="/images/wings/plate-8.webp" alt="" />
         <img className="dr-img dr-img--bread" src="/images/sides/garlic-bread-plate.webp" alt="" />
       </div>
 
