@@ -151,7 +151,7 @@ export default function SpaceDealCard() {
           right: 3%;
           top: 0.5%;
           width: 44cqw;
-          transform: rotate(-6deg);
+          transform: rotate(var(--tilt));
           animation: space-hover 5s ease-in-out infinite;
         }
         .space-ufo__img {
@@ -196,17 +196,18 @@ export default function SpaceDealCard() {
           50% { opacity: 0.7; }
         }
         @keyframes space-hover {
-          0%, 100% { transform: rotate(-6deg) translateY(0); }
-          50% { transform: rotate(-6deg) translateY(-0.8cqw); }
+          0%, 100% { transform: rotate(var(--tilt)) translateY(0); }
+          50% { transform: rotate(var(--tilt)) translateY(-0.8cqw); }
         }
 
         /* ---- tractor beam: soft-edged cone, vertical rays, particles,
            brightest right under the UFO ---- */
         /* The beam starts at the centre of the UFO's underside (--beam-x,
            --beam-y, measured from the UFO picture: 50% across, 77% down) and
-           tilts with the saucer (-6deg) so it comes straight out of it. */
+           tilts with the saucer (--tilt) so it comes straight out of it. */
         .space {
-          --beam-x: 75.9cqw;
+          --tilt: 7deg; /* saucer leans left, so the beam angles down-left over the food */
+          --beam-x: 74.6cqw;
           --beam-y: 15.6cqw;
         }
         .space-beam {
@@ -215,7 +216,7 @@ export default function SpaceDealCard() {
           top: var(--beam-y);
           width: 56cqw;
           height: 50cqw;
-          transform: rotate(-6deg);
+          transform: rotate(var(--tilt));
           transform-origin: 50% 0;
           filter: blur(0.9cqw); /* soft edges */
           mix-blend-mode: screen;
@@ -292,7 +293,7 @@ export default function SpaceDealCard() {
         /* ---- the food floating in the beam, lit by it ---- */
         .space-food {
           position: absolute;
-          right: 11%;
+          right: 9%;
           top: 15cqw;
           width: 37cqw;
           height: 38cqw;
