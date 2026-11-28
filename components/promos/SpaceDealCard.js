@@ -53,6 +53,7 @@ export default function SpaceDealCard() {
       {/* soft atmospheric haze around the beam */}
       <div className="space-haze" aria-hidden="true" />
       <div className="space-beam" aria-hidden="true">
+        <div className="space-beam__source" />
         <div className="space-beam__cone">
           <div className="space-beam__rays" />
         </div>
@@ -201,24 +202,44 @@ export default function SpaceDealCard() {
 
         /* ---- tractor beam: soft-edged cone, vertical rays, particles,
            brightest right under the UFO ---- */
+        /* The beam starts at the centre of the UFO's underside (--beam-x,
+           --beam-y, measured from the UFO picture: 50% across, 77% down) and
+           tilts with the saucer (-6deg) so it comes straight out of it. */
+        .space {
+          --beam-x: 75.9cqw;
+          --beam-y: 15.6cqw;
+        }
         .space-beam {
           position: absolute;
-          right: 0%;
-          top: 13cqw;
+          left: calc(var(--beam-x) - 28cqw);
+          top: var(--beam-y);
           width: 56cqw;
           height: 50cqw;
+          transform: rotate(-6deg);
+          transform-origin: 50% 0;
           filter: blur(0.9cqw); /* soft edges */
           mix-blend-mode: screen;
-          -webkit-mask-image: linear-gradient(180deg, #000 0%, #000 65%, transparent 100%);
-          mask-image: linear-gradient(180deg, #000 0%, #000 65%, transparent 100%);
+          /* fades in at the top (flows out of the light) and out at the bottom */
+          -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 14%, #000 62%, transparent 100%);
+          mask-image: linear-gradient(180deg, transparent 0%, #000 14%, #000 62%, transparent 100%);
+        }
+        /* glow pooling under the saucer that the beam grows out of */
+        .space-beam__source {
+          position: absolute;
+          left: 50%;
+          top: -2cqw;
+          width: 20cqw;
+          height: 9cqw;
+          transform: translateX(-50%);
+          background: radial-gradient(closest-side, rgba(255, 255, 255, 0.95), rgba(199, 246, 255, 0.55) 50%, transparent 100%);
         }
         .space-beam--dots {
           filter: none;
         }
         .space-haze {
           position: absolute;
-          right: -6%;
-          top: 16cqw;
+          left: calc(var(--beam-x) - 35cqw);
+          top: calc(var(--beam-y) + 1cqw);
           width: 70cqw;
           height: 48cqw;
           background: radial-gradient(50% 60% at 50% 35%, rgba(66, 223, 255, 0.22), rgba(104, 49, 166, 0.16) 50%, transparent 80%);
@@ -229,7 +250,7 @@ export default function SpaceDealCard() {
         .space-beam__cone {
           position: absolute;
           inset: 0;
-          clip-path: polygon(38% 0, 62% 0, 100% 100%, 0 100%);
+          clip-path: polygon(41% 0, 59% 0, 100% 100%, 0 100%);
           background:
             radial-gradient(40% 18% at 50% 0%, rgba(255, 255, 255, 1), rgba(199, 246, 255, 0.6) 50%, transparent 100%),
             linear-gradient(90deg, rgba(66, 223, 255, 0.15) 0%, rgba(66, 223, 255, 0.6) 25%, rgba(229, 233, 245, 0.75) 50%, rgba(66, 223, 255, 0.6) 75%, rgba(66, 223, 255, 0.15) 100%);
