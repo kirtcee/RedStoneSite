@@ -40,9 +40,16 @@ export default function SpaceDealCard() {
       {/* the foreground falls into shadow, so the text stays readable */}
       <div className="space-shade" aria-hidden="true" />
 
-      {/* tractor beam, then the food floating in it, then the UFO on top */}
       {/* the cone is clipped to a trapezoid, then the whole thing is blurred,
           which gives it soft edges; particles sit in their own unblurred layer */}
+      {/* UFO at the back: the beam and the food are drawn over it */}
+      <div className="space-ufo" aria-hidden="true">
+        <div className="space-ufo__flare" />
+        {/* chrome saucer seen from below (public/images/promos/ufo.webp; original in source-photos/ufo.png) */}
+        <img className="space-ufo__img" src="/images/promos/ufo.webp" alt="" />
+        {/* strong glow right underneath, where the beam starts */}
+        <div className="space-ufo__glow" />
+      </div>
       {/* soft atmospheric haze around the beam */}
       <div className="space-haze" aria-hidden="true" />
       <div className="space-beam" aria-hidden="true">
@@ -59,15 +66,6 @@ export default function SpaceDealCard() {
         <img className="space-food__pizza space-food__pizza--back" src="/images/pizzas/angled/hawaiian.webp" alt="" />
         <img className="space-food__pizza space-food__pizza--front" src="/images/pizzas/angled/pepperoni.webp" alt="" />
         <img className="space-food__wings" src="/images/wings/plate-8.webp" alt="" />
-        {/* cool light from the beam falling on the food */}
-        <div className="space-food__light" />
-      </div>
-      <div className="space-ufo" aria-hidden="true">
-        <div className="space-ufo__flare" />
-        {/* chrome saucer seen from below (public/images/promos/ufo.webp; original in source-photos/ufo.png) */}
-        <img className="space-ufo__img" src="/images/promos/ufo.webp" alt="" />
-        {/* strong glow right underneath, where the beam starts */}
-        <div className="space-ufo__glow" />
       </div>
 
       {/* 1. stacked "2 + 8" in a metallic capsule */}
@@ -291,13 +289,6 @@ export default function SpaceDealCard() {
             drop-shadow(0 0 0.12cqw rgba(199, 246, 255, 0.9))
             drop-shadow(-0.3cqw -0.3cqw 0.25cqw rgba(66, 223, 255, 0.7)) drop-shadow(0.35cqw 0.4cqw 0.3cqw rgba(104, 49, 166, 0.8))
             drop-shadow(0 0 1.4cqw rgba(66, 223, 255, 0.35)) drop-shadow(0 2.6cqw 2cqw rgba(0, 0, 0, 0.5));
-        }
-        .space-food__light {
-          position: absolute;
-          inset: -6% -10%;
-          background: linear-gradient(180deg, rgba(199, 246, 255, 0.28), rgba(66, 223, 255, 0.1) 50%, rgba(104, 49, 166, 0.14) 100%);
-          mix-blend-mode: soft-light;
-          pointer-events: none;
         }
         .space-food__pizza--back { right: 0; top: 0; width: 74%; transform: rotate(6deg); }
         .space-food__pizza--front { left: 0; top: 20%; width: 78%; transform: rotate(-5deg); }
