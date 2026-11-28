@@ -43,13 +43,15 @@ export default function SpaceDealCard() {
       {/* tractor beam, then the food floating in it, then the UFO on top */}
       {/* the cone is clipped to a trapezoid, then the whole thing is blurred,
           which gives it soft edges; particles sit in their own unblurred layer */}
+      {/* soft atmospheric haze around the beam */}
+      <div className="space-haze" aria-hidden="true" />
       <div className="space-beam" aria-hidden="true">
         <div className="space-beam__cone">
           <div className="space-beam__rays" />
         </div>
       </div>
       <div className="space-beam space-beam--dots" aria-hidden="true">
-        {[12, 28, 41, 55, 63, 74, 86, 35, 50, 68].map((x, i) => (
+        {[12, 28, 41, 55, 63, 74, 86, 35, 50, 68, 22, 46, 59, 80, 31, 66].map((x, i) => (
           <span key={i} className="space-beam__dot" style={{ left: `${x}%`, animationDelay: `${-i * 0.55}s`, animationDuration: `${3.2 + (i % 4) * 0.7}s` }} />
         ))}
       </div>
@@ -57,82 +59,15 @@ export default function SpaceDealCard() {
         <img className="space-food__pizza space-food__pizza--back" src="/images/pizzas/angled/hawaiian.webp" alt="" />
         <img className="space-food__pizza space-food__pizza--front" src="/images/pizzas/angled/pepperoni.webp" alt="" />
         <img className="space-food__wings" src="/images/wings/plate-8.webp" alt="" />
+        {/* cool light from the beam falling on the food */}
+        <div className="space-food__light" />
       </div>
       <div className="space-ufo" aria-hidden="true">
         <div className="space-ufo__flare" />
-        <svg viewBox="0 0 200 90">
-          <defs>
-            {/* chrome: sky reflection on top, dark horizon band, bright floor */}
-            <linearGradient id="sp-chrome" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0" stopColor="#f4f7ff" />
-              <stop offset="0.28" stopColor="#b9c3dd" />
-              <stop offset="0.46" stopColor="#4a4f68" />
-              <stop offset="0.52" stopColor="#1a1c2a" />
-              <stop offset="0.58" stopColor="#8d96b4" />
-              <stop offset="0.8" stopColor="#e5e9f5" />
-              <stop offset="1" stopColor="#6c7493" />
-            </linearGradient>
-            <linearGradient id="sp-chrome-side" x1="0" y1="0" x2="1" y2="0">
-              <stop offset="0" stopColor="#000" stopOpacity="0.45" />
-              <stop offset="0.35" stopColor="#000" stopOpacity="0" />
-              <stop offset="0.7" stopColor="#fff" stopOpacity="0.25" />
-              <stop offset="1" stopColor="#000" stopOpacity="0.35" />
-            </linearGradient>
-            <radialGradient id="sp-dome" cx="0.38" cy="0.3" r="0.75">
-              <stop offset="0" stopColor="#ffffff" />
-              <stop offset="0.25" stopColor="#c7f6ff" />
-              <stop offset="0.6" stopColor="#42dfff" stopOpacity="0.85" />
-              <stop offset="1" stopColor="#241044" stopOpacity="0.9" />
-            </radialGradient>
-            {/* brushed metal streaks laid over the chrome */}
-            <pattern id="sp-brushed" patternUnits="userSpaceOnUse" width="200" height="50">
-              <image href="/images/promos/brushed-metal.webp" width="200" height="50" preserveAspectRatio="none" />
-            </pattern>
-            {/* dome: sky reflected on top, galaxy colours in the glass, shaded underneath */}
-            <linearGradient id="sp-dome-shade" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0" stopColor="#ffffff" stopOpacity="0" />
-              <stop offset="0.55" stopColor="#241044" stopOpacity="0" />
-              <stop offset="1" stopColor="#05050c" stopOpacity="0.7" />
-            </linearGradient>
-            <linearGradient id="sp-dome-env" x1="0" y1="0" x2="1" y2="0">
-              <stop offset="0" stopColor="#f04ac4" stopOpacity="0.35" />
-              <stop offset="0.45" stopColor="#f04ac4" stopOpacity="0" />
-              <stop offset="0.7" stopColor="#76ff41" stopOpacity="0" />
-              <stop offset="1" stopColor="#76ff41" stopOpacity="0.3" />
-            </linearGradient>
-            <radialGradient id="sp-source" cx="0.5" cy="0.5" r="0.5">
-              <stop offset="0" stopColor="#ffffff" />
-              <stop offset="0.35" stopColor="#c7f6ff" stopOpacity="0.9" />
-              <stop offset="1" stopColor="#42dfff" stopOpacity="0" />
-            </radialGradient>
-            <linearGradient id="sp-under" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0" stopColor="#2a2d40" />
-              <stop offset="1" stopColor="#0c0d16" />
-            </linearGradient>
-          </defs>
-          {/* dome: base colour, coloured environment reflections, shading, a
-              curved window reflection and a sharp highlight */}
-          <ellipse cx="100" cy="34" rx="36" ry="27" fill="url(#sp-dome)" />
-          <ellipse cx="100" cy="34" rx="36" ry="27" fill="url(#sp-dome-env)" />
-          <ellipse cx="100" cy="34" rx="36" ry="27" fill="url(#sp-dome-shade)" />
-          <path d="M72 30 Q86 12 112 13" stroke="#ffffff" strokeWidth="3" fill="none" opacity="0.55" strokeLinecap="round" />
-          <ellipse cx="86" cy="21" rx="7" ry="3.5" fill="#fff" opacity="0.9" />
-          {/* underside, then the chrome disc */}
-          <ellipse cx="100" cy="58" rx="74" ry="16" fill="url(#sp-under)" />
-          <ellipse cx="100" cy="50" rx="96" ry="18" fill="url(#sp-chrome)" />
-          <ellipse cx="100" cy="50" rx="96" ry="18" fill="url(#sp-brushed)" opacity="0.32" style={{ mixBlendMode: "overlay" }} />
-          <ellipse cx="100" cy="50" rx="96" ry="18" fill="url(#sp-chrome-side)" />
-          {/* planet glow reflected along the lower rim */}
-          <path d="M14 56 Q100 74 186 56" stroke="#76ff41" strokeWidth="1.2" fill="none" opacity="0.45" />
-          <path d="M20 58 Q100 72 180 58" stroke="#f04ac4" strokeWidth="0.9" fill="none" opacity="0.35" />
-          <path d="M8 47 Q100 30 192 47" stroke="#fff" strokeWidth="1.6" fill="none" opacity="0.9" />
-          {/* lights underneath */}
-          {/* bright light source directly underneath, where the beam starts */}
-          <ellipse cx="100" cy="68" rx="26" ry="8" fill="url(#sp-source)" />
-          {[38, 62, 86, 114, 138, 162].map((x, i) => (
-            <circle key={x} className="space-ufo__light" cx={x} cy={60 + (i === 0 || i === 5 ? -2 : 0)} r="3.4" style={{ animationDelay: `${i * 0.22}s` }} />
-          ))}
-        </svg>
+        {/* chrome saucer seen from below (public/images/promos/ufo.webp; original in source-photos/ufo.png) */}
+        <img className="space-ufo__img" src="/images/promos/ufo.webp" alt="" />
+        {/* strong glow right underneath, where the beam starts */}
+        <div className="space-ufo__glow" />
       </div>
 
       {/* 1. stacked "2 + 8" in a metallic capsule */}
@@ -214,18 +149,31 @@ export default function SpaceDealCard() {
         /* ---- UFO ---- */
         .space-ufo {
           position: absolute;
-          right: 2%;
-          top: 1.5%;
-          width: 46cqw;
-          transform: rotate(-8deg);
+          right: 3%;
+          top: 0.5%;
+          width: 44cqw;
+          transform: rotate(-6deg);
           animation: space-hover 5s ease-in-out infinite;
         }
-        .space-ufo svg {
+        .space-ufo__img {
           position: relative;
           display: block;
           width: 100%;
           height: auto;
           filter: drop-shadow(0 0.8cqw 1.2cqw rgba(0, 0, 0, 0.6));
+          user-select: none;
+        }
+        .space-ufo__glow {
+          position: absolute;
+          left: 50%;
+          top: 62%;
+          width: 56%;
+          height: 40%;
+          transform: translateX(-50%);
+          background: radial-gradient(closest-side, rgba(255, 255, 255, 0.9), rgba(66, 223, 255, 0.55) 45%, transparent 100%);
+          filter: blur(0.8cqw);
+          mix-blend-mode: screen;
+          pointer-events: none;
         }
         /* backlight and lens flare behind the saucer */
         .space-ufo__flare {
@@ -241,18 +189,16 @@ export default function SpaceDealCard() {
           filter: blur(0.4cqw);
           pointer-events: none;
         }
-        .space-ufo__light {
-          fill: #9ff4ff;
-          filter: drop-shadow(0 0 3px #42dfff) drop-shadow(0 0 6px #76ff41);
-          animation: space-blink 1.8s ease-in-out infinite;
+        .space-ufo__glow {
+          animation: space-blink 2.6s ease-in-out infinite;
         }
         @keyframes space-blink {
           0%, 100% { opacity: 1; }
-          50% { opacity: 0.45; }
+          50% { opacity: 0.7; }
         }
         @keyframes space-hover {
-          0%, 100% { transform: rotate(-8deg) translateY(0); }
-          50% { transform: rotate(-8deg) translateY(-0.8cqw); }
+          0%, 100% { transform: rotate(-6deg) translateY(0); }
+          50% { transform: rotate(-6deg) translateY(-0.8cqw); }
         }
 
         /* ---- tractor beam: soft-edged cone, vertical rays, particles,
@@ -270,6 +216,17 @@ export default function SpaceDealCard() {
         }
         .space-beam--dots {
           filter: none;
+        }
+        .space-haze {
+          position: absolute;
+          right: -6%;
+          top: 16cqw;
+          width: 70cqw;
+          height: 48cqw;
+          background: radial-gradient(50% 60% at 50% 35%, rgba(66, 223, 255, 0.22), rgba(104, 49, 166, 0.16) 50%, transparent 80%);
+          filter: blur(2.5cqw);
+          mix-blend-mode: screen;
+          pointer-events: none;
         }
         .space-beam__cone {
           position: absolute;
@@ -328,8 +285,19 @@ export default function SpaceDealCard() {
           user-select: none;
           /* rim light: cyan from the beam above-left, purple from below-right,
              plus a soft shadow far below so they float rather than sit */
-          filter: drop-shadow(-0.25cqw -0.25cqw 0.15cqw rgba(66, 223, 255, 0.75)) drop-shadow(0.3cqw 0.35cqw 0.2cqw rgba(104, 49, 166, 0.8))
-            drop-shadow(0 0 1.2cqw rgba(66, 223, 255, 0.35)) drop-shadow(0 2.6cqw 2cqw rgba(0, 0, 0, 0.5));
+          /* the beam's cool light: slightly bluer and a touch less contrasty,
+             like the scene's lighting, not studio lighting */
+          filter: saturate(0.92) brightness(0.96) hue-rotate(-4deg)
+            drop-shadow(0 0 0.12cqw rgba(199, 246, 255, 0.9))
+            drop-shadow(-0.3cqw -0.3cqw 0.25cqw rgba(66, 223, 255, 0.7)) drop-shadow(0.35cqw 0.4cqw 0.3cqw rgba(104, 49, 166, 0.8))
+            drop-shadow(0 0 1.4cqw rgba(66, 223, 255, 0.35)) drop-shadow(0 2.6cqw 2cqw rgba(0, 0, 0, 0.5));
+        }
+        .space-food__light {
+          position: absolute;
+          inset: -6% -10%;
+          background: linear-gradient(180deg, rgba(199, 246, 255, 0.28), rgba(66, 223, 255, 0.1) 50%, rgba(104, 49, 166, 0.14) 100%);
+          mix-blend-mode: soft-light;
+          pointer-events: none;
         }
         .space-food__pizza--back { right: 0; top: 0; width: 74%; transform: rotate(6deg); }
         .space-food__pizza--front { left: 0; top: 20%; width: 78%; transform: rotate(-5deg); }
@@ -426,15 +394,15 @@ export default function SpaceDealCard() {
           font-family: "Promo Michroma", var(--font-display);
           font-size: 4.1cqw;
           font-weight: 400;
-          line-height: 1.25;
-          letter-spacing: 0.04em;
+          line-height: 1.18;
+          letter-spacing: 0.005em;
           -webkit-text-stroke: 0.22cqw #ffffff; /* Michroma only comes in one weight: the stroke makes it heavier */
           paint-order: stroke fill;
           background: linear-gradient(180deg, #ffffff 0%, #e5e9f5 45%, #9aa3c4 60%, #ffffff 100%);
           -webkit-background-clip: text;
           background-clip: text;
           color: transparent;
-          filter: drop-shadow(0 0.3cqw 0.4cqw rgba(0, 0, 0, 0.8));
+          filter: drop-shadow(0 0 0.8cqw rgba(66, 223, 255, 0.35)) drop-shadow(0 0.3cqw 0.4cqw rgba(0, 0, 0, 0.8));
         }
         .space-row {
           display: flex;
@@ -444,14 +412,15 @@ export default function SpaceDealCard() {
         }
         .space-price {
           position: relative;
-          font-size: 12.5cqw;
+          font-size: 13.8cqw;
           line-height: 0.95;
           background: var(--chrome);
           -webkit-background-clip: text;
           background-clip: text;
           color: transparent;
-          -webkit-text-stroke: 0.2cqw rgba(255, 255, 255, 0.8);
-          filter: drop-shadow(0 0.5cqw 0.6cqw rgba(0, 0, 0, 0.7));
+          -webkit-text-stroke: 0.22cqw #ffffff;
+          /* clean dark-purple extrusion, then one soft shadow */
+          filter: drop-shadow(0 0.35cqw 0 #241044) drop-shadow(0 0.25cqw 0 #120826) drop-shadow(0 0.8cqw 0.8cqw rgba(0, 0, 0, 0.75));
         }
         /* dark glossy button with a thin iridescent border */
         .space :global(.space-btn) {
@@ -463,16 +432,17 @@ export default function SpaceDealCard() {
           border: 0.4cqw solid transparent;
           border-radius: 999px;
           background:
-            linear-gradient(180deg, rgba(255, 255, 255, 0.18) 0%, rgba(255, 255, 255, 0) 48%) padding-box,
-            linear-gradient(180deg, #1b1630, #05050c) padding-box,
-            linear-gradient(90deg, #42dfff, #f04ac4, #76ff41, #42dfff) border-box;
+            linear-gradient(180deg, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0) 45%) padding-box,
+            linear-gradient(180deg, #0d0a18, #020205) padding-box,
+            linear-gradient(110deg, #ffffff 0%, #42dfff 18%, #6831a6 34%, #f04ac4 50%, #ffffff 58%, #76ff41 74%, #42dfff 90%, #ffffff 100%) border-box;
           color: #fff;
           font-family: var(--font-display);
           font-size: 3.8cqw;
           line-height: 1;
           letter-spacing: 0.04em;
           text-decoration: none;
-          box-shadow: 0 0.8cqw 1.6cqw rgba(0, 0, 0, 0.6), 0 0 1.6cqw rgba(66, 223, 255, 0.25);
+          box-shadow: inset 0 0 1.4cqw rgba(66, 223, 255, 0.28), inset 0 0.25cqw 0.3cqw rgba(255, 255, 255, 0.12),
+            0 0.8cqw 1.6cqw rgba(0, 0, 0, 0.6), 0 0 1.6cqw rgba(66, 223, 255, 0.25);
           transition: transform 0.12s ease, box-shadow 0.12s ease;
         }
         .space :global(.space-btn:hover),
@@ -487,7 +457,7 @@ export default function SpaceDealCard() {
         @media (prefers-reduced-motion: reduce) {
           .space-ufo,
           .space-food,
-          .space-ufo__light,
+          .space-ufo__glow,
           .space-beam__rays,
           .space-beam__dot,
           .space :global(.space-spark) {
