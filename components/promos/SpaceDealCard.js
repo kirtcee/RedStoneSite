@@ -64,9 +64,9 @@ export default function SpaceDealCard() {
         ))}
       </div>
       <div className="space-food" aria-hidden="true">
-        <img className="space-food__pizza space-food__pizza--back" src="/images/pizzas/angled/hawaiian.webp" alt="" />
-        <img className="space-food__pizza space-food__pizza--front" src="/images/pizzas/angled/pepperoni.webp" alt="" />
-        <img className="space-food__wings" src="/images/wings/plate-8.webp" alt="" />
+        {/* both pizzas and the wings as one picture, warped to the beam's cone
+            so they look pulled up into the saucer (scripts/space-food.py) */}
+        <img className="space-food__stack" src="/images/promos/space-food.webp" alt="" />
       </div>
 
       {/* 1. stacked "2 + 8" in a metallic capsule */}
@@ -312,9 +312,7 @@ export default function SpaceDealCard() {
             drop-shadow(-0.3cqw -0.3cqw 0.25cqw rgba(66, 223, 255, 0.7)) drop-shadow(0.35cqw 0.4cqw 0.3cqw rgba(104, 49, 166, 0.8))
             drop-shadow(0 0 1.4cqw rgba(66, 223, 255, 0.35)) drop-shadow(0 2.6cqw 2cqw rgba(0, 0, 0, 0.5));
         }
-        .space-food__pizza--back { right: 0; top: 0; width: 74%; transform: rotate(6deg); }
-        .space-food__pizza--front { left: 0; top: 20%; width: 78%; transform: rotate(-5deg); }
-        .space-food__wings { left: 18%; top: 57%; width: 58%; transform: rotate(4deg); }
+        .space-food__stack { left: 0; top: -4cqw; width: 100%; } /* 4cqw margin on top, see scripts/space-food.py */
         @keyframes space-lift {
           0%, 100% { transform: translateY(0); }
           50% { transform: translateY(-1.1cqw); }
