@@ -115,3 +115,16 @@ img *= np.clip(vig, 0.4, 1)[..., None]
 out = Image.fromarray(np.clip(img, 0, 255).astype(np.uint8))
 out.save("public/images/promos/space-bg.webp", "WEBP", quality=82, method=6)
 print("saved public/images/promos/space-bg.webp", out.size)
+
+# ---- extras for the card (second art-direction pass) ----
+# brushed-metal streaks for the UFO disc (grey, horizontal, tileable-ish)
+bw, bh = 800, 200
+streak = rng.normal(0, 1, (bh, bw))
+streak = ndimage.gaussian_filter(streak, (0.6, 40))  # long horizontal brush lines
+streak = (streak - streak.min()) / (streak.max() - streak.min())
+metal = (110 + streak * 120).astype(np.uint8)
+Image.fromarray(metal, "L").save("public/images/promos/brushed-metal.webp", "WEBP", quality=80)
+# film grain tile (grey noise, blended on top of the whole card)
+g = np.clip(128 + rng.normal(0, 38, (256, 256)), 0, 255).astype(np.uint8)
+Image.fromarray(g, "L").save("public/images/promos/grain.png", optimize=True)
+print("saved brushed-metal.webp and grain.png")

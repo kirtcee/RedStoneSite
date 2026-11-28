@@ -41,11 +41,22 @@ export default function SpaceDealCard() {
       <div className="space-shade" aria-hidden="true" />
 
       {/* tractor beam, then the food floating in it, then the UFO on top */}
-      <div className="space-beam" aria-hidden="true" />
+      {/* the cone is clipped to a trapezoid, then the whole thing is blurred,
+          which gives it soft edges; particles sit in their own unblurred layer */}
+      <div className="space-beam" aria-hidden="true">
+        <div className="space-beam__cone">
+          <div className="space-beam__rays" />
+        </div>
+      </div>
+      <div className="space-beam space-beam--dots" aria-hidden="true">
+        {[12, 28, 41, 55, 63, 74, 86, 35, 50, 68].map((x, i) => (
+          <span key={i} className="space-beam__dot" style={{ left: `${x}%`, animationDelay: `${-i * 0.55}s`, animationDuration: `${3.2 + (i % 4) * 0.7}s` }} />
+        ))}
+      </div>
       <div className="space-food" aria-hidden="true">
         <img className="space-food__pizza space-food__pizza--back" src="/images/pizzas/angled/hawaiian.webp" alt="" />
         <img className="space-food__pizza space-food__pizza--front" src="/images/pizzas/angled/pepperoni.webp" alt="" />
-        <img className="space-food__wings" src="/images/wings/plate-6.webp" alt="" />
+        <img className="space-food__wings" src="/images/wings/plate-8.webp" alt="" />
       </div>
       <div className="space-ufo" aria-hidden="true">
         <div className="space-ufo__flare" />
@@ -73,20 +84,51 @@ export default function SpaceDealCard() {
               <stop offset="0.6" stopColor="#42dfff" stopOpacity="0.85" />
               <stop offset="1" stopColor="#241044" stopOpacity="0.9" />
             </radialGradient>
+            {/* brushed metal streaks laid over the chrome */}
+            <pattern id="sp-brushed" patternUnits="userSpaceOnUse" width="200" height="50">
+              <image href="/images/promos/brushed-metal.webp" width="200" height="50" preserveAspectRatio="none" />
+            </pattern>
+            {/* dome: sky reflected on top, galaxy colours in the glass, shaded underneath */}
+            <linearGradient id="sp-dome-shade" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stopColor="#ffffff" stopOpacity="0" />
+              <stop offset="0.55" stopColor="#241044" stopOpacity="0" />
+              <stop offset="1" stopColor="#05050c" stopOpacity="0.7" />
+            </linearGradient>
+            <linearGradient id="sp-dome-env" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0" stopColor="#f04ac4" stopOpacity="0.35" />
+              <stop offset="0.45" stopColor="#f04ac4" stopOpacity="0" />
+              <stop offset="0.7" stopColor="#76ff41" stopOpacity="0" />
+              <stop offset="1" stopColor="#76ff41" stopOpacity="0.3" />
+            </linearGradient>
+            <radialGradient id="sp-source" cx="0.5" cy="0.5" r="0.5">
+              <stop offset="0" stopColor="#ffffff" />
+              <stop offset="0.35" stopColor="#c7f6ff" stopOpacity="0.9" />
+              <stop offset="1" stopColor="#42dfff" stopOpacity="0" />
+            </radialGradient>
             <linearGradient id="sp-under" x1="0" y1="0" x2="0" y2="1">
               <stop offset="0" stopColor="#2a2d40" />
               <stop offset="1" stopColor="#0c0d16" />
             </linearGradient>
           </defs>
-          {/* dome */}
+          {/* dome: base colour, coloured environment reflections, shading, a
+              curved window reflection and a sharp highlight */}
           <ellipse cx="100" cy="34" rx="36" ry="27" fill="url(#sp-dome)" />
-          <ellipse cx="88" cy="24" rx="12" ry="6" fill="#fff" opacity="0.7" />
+          <ellipse cx="100" cy="34" rx="36" ry="27" fill="url(#sp-dome-env)" />
+          <ellipse cx="100" cy="34" rx="36" ry="27" fill="url(#sp-dome-shade)" />
+          <path d="M72 30 Q86 12 112 13" stroke="#ffffff" strokeWidth="3" fill="none" opacity="0.55" strokeLinecap="round" />
+          <ellipse cx="86" cy="21" rx="7" ry="3.5" fill="#fff" opacity="0.9" />
           {/* underside, then the chrome disc */}
           <ellipse cx="100" cy="58" rx="74" ry="16" fill="url(#sp-under)" />
           <ellipse cx="100" cy="50" rx="96" ry="18" fill="url(#sp-chrome)" />
+          <ellipse cx="100" cy="50" rx="96" ry="18" fill="url(#sp-brushed)" opacity="0.32" style={{ mixBlendMode: "overlay" }} />
           <ellipse cx="100" cy="50" rx="96" ry="18" fill="url(#sp-chrome-side)" />
+          {/* planet glow reflected along the lower rim */}
+          <path d="M14 56 Q100 74 186 56" stroke="#76ff41" strokeWidth="1.2" fill="none" opacity="0.45" />
+          <path d="M20 58 Q100 72 180 58" stroke="#f04ac4" strokeWidth="0.9" fill="none" opacity="0.35" />
           <path d="M8 47 Q100 30 192 47" stroke="#fff" strokeWidth="1.6" fill="none" opacity="0.9" />
           {/* lights underneath */}
+          {/* bright light source directly underneath, where the beam starts */}
+          <ellipse cx="100" cy="68" rx="26" ry="8" fill="url(#sp-source)" />
           {[38, 62, 86, 114, 138, 162].map((x, i) => (
             <circle key={x} className="space-ufo__light" cx={x} cy={60 + (i === 0 || i === 5 ? -2 : 0)} r="3.4" style={{ animationDelay: `${i * 0.22}s` }} />
           ))}
@@ -101,6 +143,9 @@ export default function SpaceDealCard() {
         <Sparkle className="space-spark space-spark--a" />
         <Sparkle className="space-spark space-spark--b" />
       </div>
+
+      {/* film grain over everything, to tie the photo food and drawn parts together */}
+      <div className="space-grain" aria-hidden="true" />
 
       {/* 2. the deal */}
       <div className="space-info">
@@ -210,43 +255,85 @@ export default function SpaceDealCard() {
           50% { transform: rotate(-8deg) translateY(-0.8cqw); }
         }
 
-        /* ---- tractor beam: soft cone of light, brighter at the top ---- */
+        /* ---- tractor beam: soft-edged cone, vertical rays, particles,
+           brightest right under the UFO ---- */
         .space-beam {
           position: absolute;
-          right: 4%;
+          right: 0%;
           top: 13cqw;
-          width: 42cqw;
-          height: 40cqw;
+          width: 56cqw;
+          height: 50cqw;
+          filter: blur(0.9cqw); /* soft edges */
+          mix-blend-mode: screen;
+          -webkit-mask-image: linear-gradient(180deg, #000 0%, #000 65%, transparent 100%);
+          mask-image: linear-gradient(180deg, #000 0%, #000 65%, transparent 100%);
+        }
+        .space-beam--dots {
+          filter: none;
+        }
+        .space-beam__cone {
+          position: absolute;
+          inset: 0;
           clip-path: polygon(38% 0, 62% 0, 100% 100%, 0 100%);
           background:
-            linear-gradient(90deg, rgba(66, 223, 255, 0) 0%, rgba(66, 223, 255, 0.35) 30%, rgba(229, 233, 245, 0.5) 50%, rgba(66, 223, 255, 0.35) 70%, rgba(66, 223, 255, 0) 100%),
-            linear-gradient(180deg, rgba(229, 233, 245, 0.6), rgba(66, 223, 255, 0.15) 70%, rgba(118, 255, 65, 0) 100%);
-          background-blend-mode: screen;
-          mix-blend-mode: screen;
-          filter: blur(0.5cqw);
-          opacity: 0.85;
+            radial-gradient(40% 18% at 50% 0%, rgba(255, 255, 255, 1), rgba(199, 246, 255, 0.6) 50%, transparent 100%),
+            linear-gradient(90deg, rgba(66, 223, 255, 0.15) 0%, rgba(66, 223, 255, 0.6) 25%, rgba(229, 233, 245, 0.75) 50%, rgba(66, 223, 255, 0.6) 75%, rgba(66, 223, 255, 0.15) 100%);
+        }
+        .space-beam__rays {
+          position: absolute;
+          inset: 0;
+          background: repeating-linear-gradient(
+            90deg,
+            rgba(229, 233, 245, 0) 0,
+            rgba(229, 233, 245, 0.35) 1.2cqw,
+            rgba(229, 233, 245, 0) 2.4cqw,
+            rgba(66, 223, 255, 0.25) 3.4cqw,
+            rgba(229, 233, 245, 0) 4.6cqw
+          );
+          filter: blur(0.25cqw);
+          animation: space-rays 4s ease-in-out infinite alternate;
+        }
+        @keyframes space-rays {
+          from { opacity: 0.6; transform: translateX(-0.6cqw); }
+          to { opacity: 1; transform: translateX(0.6cqw); }
+        }
+        .space-beam__dot {
+          position: absolute;
+          bottom: 0;
+          width: 0.55cqw;
+          height: 0.55cqw;
+          border-radius: 50%;
+          background: #fff;
+          box-shadow: 0 0 0.8cqw #42dfff;
+          animation: space-rise linear infinite;
+        }
+        @keyframes space-rise {
+          from { transform: translateY(0); opacity: 0; }
+          15% { opacity: 1; }
+          to { transform: translateY(-40cqw); opacity: 0; }
         }
 
         /* ---- the food floating in the beam, lit by it ---- */
         .space-food {
           position: absolute;
-          right: 9%;
-          top: 16cqw;
-          width: 32cqw;
-          height: 34cqw;
+          right: 11%;
+          top: 15cqw;
+          width: 37cqw;
+          height: 38cqw;
           animation: space-lift 5s ease-in-out infinite;
         }
         .space-food img {
           position: absolute;
           height: auto;
           user-select: none;
-          /* cyan and pink light on the edges from the beam and the planet */
-          filter: drop-shadow(0 0 0.5cqw rgba(66, 223, 255, 0.85)) drop-shadow(0.4cqw 0.8cqw 0.4cqw rgba(240, 74, 196, 0.45))
-            drop-shadow(0 1.6cqw 1.6cqw rgba(0, 0, 0, 0.55));
+          /* rim light: cyan from the beam above-left, purple from below-right,
+             plus a soft shadow far below so they float rather than sit */
+          filter: drop-shadow(-0.25cqw -0.25cqw 0.15cqw rgba(66, 223, 255, 0.75)) drop-shadow(0.3cqw 0.35cqw 0.2cqw rgba(104, 49, 166, 0.8))
+            drop-shadow(0 0 1.2cqw rgba(66, 223, 255, 0.35)) drop-shadow(0 2.6cqw 2cqw rgba(0, 0, 0, 0.5));
         }
         .space-food__pizza--back { right: 0; top: 0; width: 74%; transform: rotate(6deg); }
         .space-food__pizza--front { left: 0; top: 20%; width: 78%; transform: rotate(-5deg); }
-        .space-food__wings { left: 22%; top: 58%; width: 52%; transform: rotate(4deg); }
+        .space-food__wings { left: 18%; top: 57%; width: 58%; transform: rotate(4deg); }
         @keyframes space-lift {
           0%, 100% { transform: translateY(0); }
           50% { transform: translateY(-1.1cqw); }
@@ -263,16 +350,28 @@ export default function SpaceDealCard() {
           flex-direction: column;
           align-items: center;
           justify-content: space-evenly;
-          border: 0.55cqw solid transparent;
           border-radius: 999px;
-          background:
-            linear-gradient(180deg, rgba(5, 5, 12, 0.82), rgba(36, 16, 68, 0.7)) padding-box,
-            linear-gradient(160deg, #ffffff 0%, #8f97b8 22%, #2a2d40 40%, #e5e9f5 55%, #42dfff 70%, #f04ac4 85%, #ffffff 100%) border-box;
-          box-shadow: 0 0 2cqw rgba(66, 223, 255, 0.18), inset 0 0.6cqw 1cqw rgba(255, 255, 255, 0.08);
+          background: linear-gradient(180deg, rgba(5, 5, 12, 0.32), rgba(36, 16, 68, 0.28));
+          box-shadow: 0 0 2cqw rgba(66, 223, 255, 0.18), inset 0 0.6cqw 1cqw rgba(255, 255, 255, 0.12),
+            inset 0.8cqw 0 1.2cqw rgba(255, 255, 255, 0.06);
+          backdrop-filter: blur(0.35cqw) saturate(1.2); /* smoked glass: the galaxy shows through, softened */
+        }
+        /* reflective metallic outline (only the ring: the middle stays glass) */
+        .space-capsule::before {
+          content: "";
+          position: absolute;
+          inset: 0;
+          padding: 0.55cqw;
+          border-radius: inherit;
+          background: linear-gradient(160deg, #ffffff 0%, #8f97b8 22%, #2a2d40 40%, #e5e9f5 55%, #42dfff 70%, #f04ac4 85%, #ffffff 100%);
+          -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+          -webkit-mask-composite: xor;
+          mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+          pointer-events: none;
         }
         .space-big {
           position: relative;
-          font-size: 19cqw;
+          font-size: 21.8cqw; /* +15% */
           line-height: 0.9;
           background: var(--chrome);
           -webkit-background-clip: text;
@@ -302,6 +401,16 @@ export default function SpaceDealCard() {
           50% { transform: scale(0.6); opacity: 0.6; }
         }
 
+        .space-grain {
+          position: absolute;
+          inset: 0;
+          background: url(/images/promos/grain.png) repeat;
+          background-size: 128px 128px;
+          mix-blend-mode: overlay;
+          opacity: 0.22;
+          pointer-events: none;
+        }
+
         /* ---- the deal ---- */
         .space-info {
           position: absolute;
@@ -319,7 +428,8 @@ export default function SpaceDealCard() {
           font-weight: 400;
           line-height: 1.25;
           letter-spacing: 0.04em;
-          -webkit-text-stroke: 0.08cqw #ffffff; /* Michroma only comes in one weight: a hairline makes it a touch bolder */
+          -webkit-text-stroke: 0.22cqw #ffffff; /* Michroma only comes in one weight: the stroke makes it heavier */
+          paint-order: stroke fill;
           background: linear-gradient(180deg, #ffffff 0%, #e5e9f5 45%, #9aa3c4 60%, #ffffff 100%);
           -webkit-background-clip: text;
           background-clip: text;
@@ -378,6 +488,8 @@ export default function SpaceDealCard() {
           .space-ufo,
           .space-food,
           .space-ufo__light,
+          .space-beam__rays,
+          .space-beam__dot,
           .space :global(.space-spark) {
             animation: none;
           }
