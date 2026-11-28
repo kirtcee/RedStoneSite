@@ -79,9 +79,13 @@ export default function ConsoleDealCard() {
       </div>
 
       <div className="cdc-bar">
-        <Link href={`/coupons?deal=${DEAL_ID}`} className="cdc-btn">
-          Order Now
-        </Link>
+        <span className="cdc-btnWrap">
+          <Link href={`/coupons?deal=${DEAL_ID}`} className="cdc-btn">
+            Order Now
+          </Link>
+          {/* Wii-style pointer hovering on the button (public/images/promos/cursor.png, trimmed) */}
+          <img className="cdc-hand" src="/images/promos/cursor-hand.png" alt="" aria-hidden="true" />
+        </span>
       </div>
 
       <style jsx>{`
@@ -118,6 +122,22 @@ export default function ConsoleDealCard() {
             inset 0 0 2.6cqw rgba(53, 189, 242, 0.35),
             inset 0 0.4cqw 0 rgba(255, 255, 255, 0.9);
           overflow: hidden;
+        }
+
+        /* Pointer hand hovering on the button's right side (fits inside the bar) */
+        .cdc-btnWrap {
+          position: relative;
+          display: inline-flex;
+        }
+        .cdc-hand {
+          position: absolute;
+          right: -1.2cqw;
+          top: 34%;
+          width: 5.2cqw;
+          height: auto;
+          pointer-events: none; /* taps go to the button underneath */
+          filter: drop-shadow(0.3cqw 0.4cqw 0.3cqw rgba(0, 0, 0, 0.25));
+          user-select: none;
         }
 
         /* Grey bar along the bottom */
@@ -228,6 +248,7 @@ export default function ConsoleDealCard() {
         .cdc-text {
           flex: 1 1 auto;
           min-width: 0;
+          padding-left: 3.5cqw; /* breathing room from the pizzas */
           height: 74cqh; /* same height as the pizzas, so the text lines up with them */
           display: flex;
           flex-direction: column;
@@ -318,6 +339,7 @@ export default function ConsoleDealCard() {
           .cdc-text {
             flex: 0 0 auto;
             height: auto;
+            padding-left: 0;
             margin-top: 3cqh;
             align-self: stretch;
             display: grid;

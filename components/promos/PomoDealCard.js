@@ -1,8 +1,9 @@
 // components/promos/PomoDealCard.js
 //
 // Home page promo card for the "Choose Any 2 or More" deal ($8.99 each).
-// Wacky postmodern style: blinding neon, 3D shapes everywhere, a wobbly 3D
-// price. It looks like chaos, but the eye still follows one path (a "Z"):
+// Playful postmodern style in warm pizza colours (tomato, mustard, cream,
+// basil, espresso): 3D shapes everywhere, a wobbly 3D price. (It was blinding
+// neon at first; testers said that looked "sketchy".) It looks like chaos, but the eye still follows one path (a "Z"):
 //   1. the giant price, top left
 //   2. the food, top right
 //   3. the "Choose Any 2 or More" ribbon across the middle
@@ -75,19 +76,21 @@ export default function PomoDealCard() {
 
       <style jsx>{`
         .pomo {
-          --pink: #ff1fcf;
-          --cyan: #00f0ff;
-          --yellow: #fff200;
-          --lime: #39ff14;
-          --violet: #7a00ff;
-          --ink: #12001f;
+          /* warm pizza colours (was neon pink/cyan/lime, which testers found
+             "sketchy"); the variable names are kept so the shapes didn't change */
+          --pink: #e8432f; /* tomato */
+          --cyan: #fff1d6; /* cream */
+          --yellow: #ffc23a; /* mustard */
+          --lime: #5aa64a; /* basil */
+          --violet: #8f1d14; /* deep tomato */
+          --ink: #2a120c; /* espresso */
           container-type: inline-size;
           position: absolute;
           inset: 0;
           overflow: hidden;
           background:
-            radial-gradient(60% 70% at 85% 15%, rgba(255, 242, 0, 0.95) 0%, rgba(255, 242, 0, 0) 60%),
-            linear-gradient(135deg, #ff1fcf 0%, #ff4fa3 45%, #ff8a00 100%);
+            radial-gradient(60% 70% at 85% 15%, rgba(255, 194, 58, 0.75) 0%, rgba(255, 194, 58, 0) 60%),
+            linear-gradient(135deg, #d93a28 0%, #ec5b34 45%, #f9933d 100%);
           font-family: var(--font-display);
           text-transform: uppercase;
           color: var(--ink);
@@ -104,10 +107,10 @@ export default function PomoDealCard() {
           transform: rotateX(68deg);
           transform-origin: bottom;
           background:
-            repeating-linear-gradient(90deg, rgba(0, 240, 255, 0.95) 0 0.5cqw, transparent 0.5cqw 7cqw),
-            repeating-linear-gradient(0deg, rgba(0, 240, 255, 0.95) 0 0.5cqw, transparent 0.5cqw 7cqw),
-            linear-gradient(180deg, rgba(122, 0, 255, 0.0), rgba(122, 0, 255, 0.85));
-          filter: drop-shadow(0 0 1.2cqw var(--cyan));
+            repeating-linear-gradient(90deg, rgba(255, 241, 214, 0.55) 0 0.5cqw, transparent 0.5cqw 7cqw),
+            repeating-linear-gradient(0deg, rgba(255, 241, 214, 0.55) 0 0.5cqw, transparent 0.5cqw 7cqw),
+            linear-gradient(180deg, rgba(143, 29, 20, 0), rgba(143, 29, 20, 0.8));
+          filter: none;
           animation: pomo-floor 2.4s linear infinite;
         }
         @keyframes pomo-floor {
@@ -117,7 +120,7 @@ export default function PomoDealCard() {
         .pomo-dots {
           position: absolute;
           inset: 0;
-          background-image: radial-gradient(rgba(18, 0, 31, 0.22) 18%, transparent 20%);
+          background-image: radial-gradient(rgba(42, 18, 12, 0.16) 18%, transparent 20%);
           background-size: 4.2cqw 4.2cqw;
           -webkit-mask-image: linear-gradient(160deg, #000 0%, transparent 55%);
           mask-image: linear-gradient(160deg, #000 0%, transparent 55%);
@@ -161,8 +164,8 @@ export default function PomoDealCard() {
           width: 15cqw;
           height: 15cqw;
           border-radius: 50%;
-          background: radial-gradient(circle at 32% 28%, #fff 0 6%, var(--lime) 22%, #0b9d00 70%, #064d00 100%);
-          box-shadow: 1.2cqw 1.6cqw 0 rgba(18, 0, 31, 0.35);
+          background: radial-gradient(circle at 32% 28%, #fff 0 6%, #7cc46a 22%, #3f8a33 70%, #1f4d19 100%);
+          box-shadow: 1.2cqw 1.6cqw 0 rgba(42, 18, 12, 0.35);
           animation: pomo-bob 3.2s ease-in-out infinite;
         }
         /* 3D ring */
@@ -174,7 +177,7 @@ export default function PomoDealCard() {
           height: 13cqw;
           border-radius: 50%;
           border: 2.6cqw solid var(--violet);
-          box-shadow: inset 0 -0.8cqw 0 rgba(0, 0, 0, 0.35), 0 1cqw 0 #3d0080;
+          box-shadow: inset 0 -0.8cqw 0 rgba(0, 0, 0, 0.35), 0 1cqw 0 #5a120c;
           transform: rotateX(62deg) rotateZ(20deg);
           animation: pomo-tilt 4s ease-in-out infinite;
         }
@@ -214,7 +217,7 @@ export default function PomoDealCard() {
         .pomo-food {
           position: absolute;
           height: auto;
-          filter: drop-shadow(1.2cqw 1.6cqw 0 rgba(18, 0, 31, 0.45));
+          filter: drop-shadow(1.2cqw 1.6cqw 0 rgba(42, 18, 12, 0.45));
           user-select: none;
         }
         .pomo-food--pizza {
@@ -255,7 +258,7 @@ export default function PomoDealCard() {
           color: var(--yellow);
           -webkit-text-stroke: 0.55cqw var(--ink);
           paint-order: stroke fill;
-          text-shadow: ${extrude(7, 0.32, "#12001f")}, 2.6cqw 2.6cqw 1.6cqw rgba(18, 0, 31, 0.35);
+          text-shadow: ${extrude(7, 0.32, "#2a120c")}, 2.6cqw 2.6cqw 1.6cqw rgba(42, 18, 12, 0.35);
         }
         .pomo-price__ch {
           display: inline-block;
@@ -303,7 +306,7 @@ export default function PomoDealCard() {
         }
         .pomo-ribbon span {
           color: var(--yellow);
-          text-shadow: 0 0 1.4cqw rgba(255, 242, 0, 0.9), 0.5cqw 0.5cqw 0 var(--pink);
+          text-shadow: 0.5cqw 0.5cqw 0 var(--pink);
         }
 
         /* ---- 4. the button: a chunky 3D key you can press ---- */
@@ -319,7 +322,7 @@ export default function PomoDealCard() {
           border: 0.6cqw solid var(--ink);
           border-radius: 3cqw;
           background: var(--cyan);
-          box-shadow: 0 1.6cqw 0 var(--ink), 0 0 3cqw rgba(0, 240, 255, 0.9);
+          box-shadow: 0 1.6cqw 0 var(--ink), 0 0 3cqw rgba(255, 241, 214, 0.55);
           color: var(--ink);
           font-family: var(--font-display);
           font-size: 5.6cqw;
@@ -336,7 +339,7 @@ export default function PomoDealCard() {
         }
         .pomo :global(.pomo-btn:active) {
           transform: rotate(3deg) translateY(1.2cqw);
-          box-shadow: 0 0.4cqw 0 var(--ink), 0 0 3cqw rgba(0, 240, 255, 0.9);
+          box-shadow: 0 0.4cqw 0 var(--ink), 0 0 3cqw rgba(255, 241, 214, 0.55);
         }
 
         @keyframes pomo-hop {
@@ -360,8 +363,8 @@ export default function PomoDealCard() {
           50% { transform: rotate(8deg); }
         }
         @keyframes pomo-pulse {
-          0%, 100% { box-shadow: 0 1.6cqw 0 var(--ink), 0 0 2cqw rgba(0, 240, 255, 0.7); }
-          50% { box-shadow: 0 1.6cqw 0 var(--ink), 0 0 4.5cqw rgba(0, 240, 255, 1); }
+          0%, 100% { box-shadow: 0 1.6cqw 0 var(--ink), 0 0 2cqw rgba(255, 241, 214, 0.45); }
+          50% { box-shadow: 0 1.6cqw 0 var(--ink), 0 0 4.5cqw rgba(255, 241, 214, 0.8); }
         }
         @media (prefers-reduced-motion: reduce) {
           .pomo *,
