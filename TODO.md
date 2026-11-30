@@ -18,27 +18,25 @@ branch; merging it into `main` is what puts it on the live site.
         orders per phone; first-time delivery customers pay by card
       - Bot protection (invisible reCAPTCHA / Firebase App Check)
       - Text-message code for pay-later orders (strongest, a little friction)
-- [ ] **Privacy Policy and Terms**: read `/privacy` and `/terms`, check they
-      match how you run things, and have a lawyer or paralegal look them over.
+- [x] **Privacy Policy and Terms**: reviewed, approved.
 
 ### Small code fixes (Claude)
-- [ ] Desktop home page DELIVERY / CARRYOUT buttons: their own styles never
-      apply (same `<Link>` scoping issue fixed on the mobile button).
+- [x] Desktop home page DELIVERY / CARRYOUT buttons: styles fixed.
 
 ### Owner settings
-- [ ] **Publish the Firestore rules**: copy all of `firestore.rules` into
+- [x] **Publish the Firestore rules** (done): copy all of `firestore.rules` into
       Firebase Console → Firestore Database → Rules → Publish (needed for the
       kitchen's wait times, pause/closed days and sold-out buttons).
-- [ ] **Kitchen login**: give the staff account a strong password.
+- [x] **Kitchen login**: strong password set.
 
 ### Hardware
-- [ ] Kitchen tablet: Galaxy Tab A11+ (or iPad A16 11" if it's on sale near
+- [x] Kitchen tablet (ordered): Galaxy Tab A11+ (or iPad A16 11" if it's on sale near
       $390), stand or mount, long charging cable, always plugged in.
-- [ ] Receipt printer: Star TSP143IV-UE (USB + Ethernet, by the router) or
+- [x] Receipt printer (ordered): Star TSP143IV-UE (USB + Ethernet, by the router) or
       -UEWB (Wi-Fi). Thermal paper (3 1/8" x 230'). Check whether Uber /
       DoorDash / Skip can print to it too.
-- [ ] UPS battery backup for modem, router and printer (APC BE425M or BX1500M).
-- [ ] Portable card machine for "Pay at Door: card" deliveries.
+- [ ] UPS battery backup (skipped for now; moved to Later).
+- [x] Portable card machine: already have one.
 - [ ] Once the printer is here: Claude adds automatic printing of website
       orders (Star CloudPRNT), e.g. delivery orders only.
 
@@ -110,6 +108,7 @@ Domains → DNS, find the email records (MX / TXT) — **never touch those**.
       Setup (owner): Drive developer account, sandbox keys, production
       approval; add "delivery" to the Privacy Policy's service providers.
       Try Drive On-Demand by hand on a few busy nights first.
+- [ ] UPS battery backup for modem, router and printer (APC BE425M ~$62 or BX1500M).
 - [ ] Text messages ("your order is ready / out for delivery").
 - [ ] Customer accounts, order history, one-tap reorder.
 - [ ] Edit the menu, prices and deals without code.

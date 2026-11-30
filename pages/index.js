@@ -124,7 +124,8 @@ export default function Home() {
           line-height: 1;
           color: var(--brand-blue);
         }
-        .start-btn { padding: 0.6rem 1.1rem; font-weight: 800; }
+        /* :global because the buttons are <Link>s (scoped styles can't reach them) */
+        .start-row :global(.start-btn) { padding: 0.6rem 1.1rem; font-weight: 800; }
 
         /* Mobile-only single CTA — hidden by default, swapped in for
            .start-row at the same 640px breakpoint used elsewhere on this
