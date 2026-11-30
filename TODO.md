@@ -117,6 +117,25 @@ Code (Claude builds):
 - [x] Allergen note on builders
 - [ ] Google Business Profile: add order + menu links (owner)
 
+## Later: "Delivery by DoorDash" switch (DoorDash Drive API)
+For short-staffed nights. A toggle on the kitchen screen (confirm step, like
+the pause switch). While ON: delivery orders must be paid online (Pay at
+Door hidden for delivery), and tapping Accept books a DoorDash driver for the
+ready time (address, phone, order number, tip). Kitchen ticket shows driver
+status; the customer's email/confirmation page get DoorDash's tracking link.
+Decide first:
+- [ ] What customers pay for delivery while ON (DoorDash charges ~$12.99 CAD,
+      or ~$8.50 if DoorDash is the exclusive/first-choice provider): pass the
+      real quote on, a flat higher fee (e.g. $7.99), or keep normal fees.
+- [ ] Open Pay-at-Door orders when it's switched ON (show a warning count).
+- [ ] No driver found: red alert on the ticket; send someone, call, or cancel/refund.
+- [ ] Add about 10 min to the delivery wait time while ON?
+Setup (owner): DoorDash Drive developer account + business verification and
+card on file, sandbox keys for building/testing, production approval. Add
+"delivery" to the service providers list in the Privacy Policy.
+Before building: try Drive On-Demand by hand (merchant portal) on a few busy
+nights to see real costs and driver reliability.
+
 ## Prank / fake order protection (pick which to build)
 Card orders are already safe; these are for Pay at Store / Pay at Door.
 - [ ] **Flag risky orders on the kitchen screen**: "First order from this
