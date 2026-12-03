@@ -109,6 +109,11 @@ Domains → DNS, find the email records (MX / TXT) — **never touch those**.
       approval; add "delivery" to the Privacy Policy's service providers.
       Try Drive On-Demand by hand on a few busy nights first.
 - [ ] UPS battery backup for modem, router and printer (APC BE425M ~$62 or BX1500M).
+- [ ] **One big order screen**: mini PC (upgradeable RAM/storage) + 24"–27"
+      touch monitor, Windows Snap layout with 4 tiles: our kitchen screen,
+      Uber Eats and DoorDash browser order managers, Skip (if it has a
+      browser version; else keep its tablet). Test each platform's browser
+      version for reliable new-order sounds first. ~$500–$700.
 - [ ] Text messages ("your order is ready / out for delivery").
 - [ ] Customer accounts, order history, one-tap reorder.
 - [ ] Edit the menu, prices and deals without code.
