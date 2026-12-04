@@ -1,18 +1,20 @@
 // utils/kitchenSounds.js
 //
-// New-order sounds for the kitchen screen, made in the browser (Web Audio),
-// so there are no sound files to load. Staff pick one with "Sound" in the
-// kitchen header; the choice is saved on that tablet only (localStorage).
-// Everything runs through a compressor so it's loud without crackling.
+// New-order ring for the kitchen screen: a tone that plays CONSTANTLY (no
+// pauses) while any order is waiting to be accepted, and stops on Accept.
+// Each tone is one short musical loop, built here sample by sample (no sound
+// files), with every note's ring-out wrapped around the end of the loop so
+// it repeats seamlessly. Staff pick one with "Sound" in the kitchen header;
+// the choice is saved on that tablet only (localStorage).
 
 export const SOUNDS = [
-  { key: "bell", name: "Counter Bell" },
-  { key: "dingdong", name: "Ding Dong" },
-  { key: "alarm", name: "Alarm Beeps" },
-  { key: "rising", name: "Rising Chime" },
+  { key: "melody", name: "Melody" },
+  { key: "glow", name: "Soft Pulse" },
+  { key: "bright", name: "Bright Loop" },
 ];
-export const DEFAULT_SOUND = "bell";
+export const DEFAULT_SOUND = "melody";
 const STORE_KEY = "rs_kitchen_sound";
+const RATE = 44100;
 
 export function savedSound() {
   try {
@@ -28,75 +30,107 @@ export function saveSound(key) {
   } catch {}
 }
 
-// one shared output with a compressor (louder, no clipping)
-function output(ctx) {
-  if (ctx.__rsOut) return ctx.__rsOut;
-  const comp = ctx.createDynamicsCompressor();
-  comp.threshold.value = -18;
-  comp.knee.value = 6;
-  comp.ratio.value = 8;
-  comp.attack.value = 0.003;
-  comp.release.value = 0.15;
-  const gain = ctx.createGain();
-  gain.gain.value = 1.4;
-  comp.connect(gain);
-  gain.connect(ctx.destination);
-  ctx.__rsOut = comp;
-  return comp;
-}
+const hz = (semitonesFromA4) => 440 * 2 ** (semitonesFromA4 / 12);
+// note names -> semitones from A4
+const N = { C5: 3, D5: 5, E5: 7, F5: 8, G5: 10, A5: 12, B5: 14, C6: 15, D6: 17, E6: 19, G4: -2, A4: 0, B4: 2 };
 
-// a single tone: wave type, pitch, start, length, peak volume, decay shape
-function tone(ctx, { type = "sine", freq, at, len, peak = 0.5, attack = 0.005, out }) {
-  const osc = ctx.createOscillator();
-  const g = ctx.createGain();
-  osc.type = type;
-  osc.frequency.value = freq;
-  g.gain.setValueAtTime(0.0001, at);
-  g.gain.exponentialRampToValueAtTime(peak, at + attack);
-  g.gain.exponentialRampToValueAtTime(0.0001, at + len);
-  osc.connect(g);
-  g.connect(out);
-  osc.start(at);
-  osc.stop(at + len + 0.05);
-}
+// Each loop: a list of notes [name, start (beats), length (beats)] + tempo + voice.
+//   pluck: marimba/bell-like, rings out
+//   pad:   smooth held tone that swells, so there's never silence
+const LOOPS = {
+  melody: {
+    beat: 0.22,
+    beats: 16,
+    voice: "pluck",
+    notes: [
+      ["E5", 0], ["G5", 1], ["C6", 2], ["G5", 3], ["E6", 4], ["C6", 5], ["G5", 6], ["E5", 7],
+      ["F5", 8], ["A5", 9], ["C6", 10], ["A5", 11], ["D6", 12], ["B5", 13], ["G5", 14], ["D5", 15],
+    ].map(([n, s]) => [n, s, 3]),
+  },
+  glow: {
+    beat: 0.5,
+    beats: 8,
+    voice: "pad",
+    notes: [
+      ["E5", 0, 2.4], ["C5", 2, 2.4], ["D5", 4, 2.4], ["G4", 6, 2.4],
+      ["G5", 0, 2.4], ["E5", 2, 2.4], ["F5", 4, 2.4], ["B4", 6, 2.4],
+    ],
+  },
+  bright: {
+    beat: 0.15,
+    beats: 16,
+    voice: "pluck",
+    notes: [
+      ["C6", 0], ["G5", 1], ["E5", 2], ["G5", 3], ["C6", 4], ["G5", 5], ["E6", 6], ["D6", 7],
+      ["B5", 8], ["G5", 9], ["D5", 10], ["G5", 11], ["B5", 12], ["D6", 13], ["C6", 14], ["G5", 15],
+    ].map(([n, s]) => [n, s, 4]),
+  },
+};
 
-// a struck bell: a few inharmonic partials that ring out
-function bell(ctx, freq, at, out, len = 1.4, peak = 0.6) {
-  [
-    [1, 1],
-    [2.76, 0.45],
-    [5.4, 0.25],
-    [8.93, 0.12],
-  ].forEach(([ratio, vol]) => tone(ctx, { freq: freq * ratio, at, len: len / ratio ** 0.3, peak: peak * vol, out }));
-}
-
-export function playSound(ctx, key = DEFAULT_SOUND) {
-  if (!ctx) return;
-  const out = output(ctx);
-  const t = ctx.currentTime + 0.02;
-  switch (key) {
-    case "dingdong":
-      bell(ctx, 659.3, t, out, 1.1); // E5
-      bell(ctx, 523.3, t + 0.45, out, 1.6); // C5
-      break;
-    case "alarm":
-      // 3 quick double-beeps, like an order printer
-      for (let i = 0; i < 3; i++) {
-        const s = t + i * 0.42;
-        tone(ctx, { type: "square", freq: 1760, at: s, len: 0.12, peak: 0.35, out });
-        tone(ctx, { type: "square", freq: 1760, at: s + 0.17, len: 0.12, peak: 0.35, out });
-      }
-      break;
-    case "rising":
-      [523.3, 659.3, 784, 1046.5].forEach((f, i) =>
-        tone(ctx, { type: "triangle", freq: f, at: t + i * 0.13, len: i === 3 ? 0.9 : 0.35, peak: 0.6, out })
-      );
-      break;
-    case "bell":
-    default:
-      // two strikes of a front-counter bell
-      bell(ctx, 1318.5, t, out, 1.3, 0.7);
-      bell(ctx, 1318.5, t + 0.28, out, 1.6, 0.7);
-      break;
+function voiceSample(voice, f, t, len) {
+  const w = 2 * Math.PI * f * t;
+  if (voice === "pad") {
+    // swell in, hold, fade out; soft tone with a little shimmer
+    const env = Math.min(1, t / 0.12) * Math.min(1, Math.max(0, (len - t) / 0.35));
+    const vib = Math.sin(2 * Math.PI * 5 * t) * 0.004;
+    const ww = w * (1 + vib);
+    return env * (Math.sin(ww) * 0.7 + Math.sin(2 * ww) * 0.2 + Math.sin(3 * ww) * 0.08);
   }
+  // pluck: quick attack, ringing decay, a few overtones (marimba-ish)
+  const env = Math.min(1, t / 0.004) * Math.exp(-t * 4.2);
+  return env * (Math.sin(w) * 0.75 + Math.sin(4 * w) * 0.12 * Math.exp(-t * 18) + Math.sin(2 * w) * 0.15);
+}
+
+const bufferCache = new Map();
+function loopBuffer(ctx, key) {
+  const id = `${key}@${ctx.sampleRate}`;
+  if (bufferCache.has(id)) return bufferCache.get(id);
+  const loop = LOOPS[key] || LOOPS[DEFAULT_SOUND];
+  const rate = ctx.sampleRate || RATE;
+  const total = Math.round(loop.beat * loop.beats * rate);
+  const data = new Float32Array(total);
+  for (const [name, start, lenBeats] of loop.notes) {
+    const f = hz(N[name]);
+    const len = lenBeats * loop.beat;
+    const s0 = Math.round(start * loop.beat * rate);
+    const n = Math.round(len * rate);
+    for (let i = 0; i < n; i++) {
+      data[(s0 + i) % total] += voiceSample(loop.voice, f, i / rate, len); // wraps: seamless loop
+    }
+  }
+  let peak = 0;
+  for (const v of data) peak = Math.max(peak, Math.abs(v));
+  const scale = peak ? 0.9 / peak : 1;
+  const buf = ctx.createBuffer(1, total, rate);
+  const ch = buf.getChannelData(0);
+  for (let i = 0; i < total; i++) ch[i] = data[i] * scale;
+  bufferCache.set(id, buf);
+  return buf;
+}
+
+// Starts the tone looping; returns stop(). Fades in/out briefly so it never clicks.
+export function startRing(ctx, key = DEFAULT_SOUND) {
+  if (!ctx) return () => {};
+  const src = ctx.createBufferSource();
+  src.buffer = loopBuffer(ctx, key);
+  src.loop = true;
+  const g = ctx.createGain();
+  const t = ctx.currentTime;
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(1, t + 0.05);
+  src.connect(g);
+  g.connect(ctx.destination);
+  src.start(t);
+  let stopped = false;
+  return () => {
+    if (stopped) return;
+    stopped = true;
+    const now = ctx.currentTime;
+    g.gain.cancelScheduledValues(now);
+    g.gain.setValueAtTime(g.gain.value || 1, now);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.08);
+    try {
+      src.stop(now + 0.1);
+    } catch {}
+  };
 }

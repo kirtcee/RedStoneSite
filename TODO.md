@@ -15,6 +15,8 @@ branch; merging it into `main` is what puts it on the live site.
 - [x] **Privacy Policy and Terms**: reviewed, approved.
 
 ### Small code fixes (Claude)
+- [ ] **Remove the kitchen "Test Order" button** (`pages/api/testOrder.js`
+      and the button in `pages/kitchen.js`) and delete the TEST ORDER orders.
 - [x] Desktop home page DELIVERY / CARRYOUT buttons: styles fixed.
 
 ### Owner settings

@@ -17,7 +17,7 @@ import {
 import { formatMoney } from "../components/Pricing";
 import KitchenItem from "../components/KitchenItem";
 import KitchenNewOrderPopup from "../components/KitchenNewOrderPopup";
-import { SOUNDS, DEFAULT_SOUND, savedSound, saveSound, playSound } from "../utils/kitchenSounds";
+import { SOUNDS, DEFAULT_SOUND, savedSound, saveSound, startRing } from "../utils/kitchenSounds";
 import { clockText, formatScheduleText } from "../utils/orderText";
 import { paymentLineFor } from "../utils/orderRules";
 import { STAFF_EMAIL } from "../utils/kitchenAuth";
@@ -30,7 +30,6 @@ import { TIME_STEP, acceptReadyMs, cleanAdjust, clockFor } from "../utils/orderT
 
 const UNDO_MS = 8000; // how long "Undo" shows after Mark Completed
 const LATER_AFTER_MS = 30 * 60000; // scheduled orders due further out than this go in "Later"
-const RING_EVERY_MS = 5000; // repeat chime while an order hasn't been accepted
 
 // 45 -> "45 min", 75 -> "1 hr 15 min", 120 -> "2 hr", 1500 -> "1 day 1 hr"
 const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
@@ -138,6 +137,19 @@ export default function KitchenDashboard() {
       });
     }
   };
+  // TEMPORARY test button (pages/api/testOrder.js). Remove before launch.
+  const [testBusy, setTestBusy] = useState(false);
+  const placeTestOrder = async () => {
+    if (testBusy) return;
+    setTestBusy(true);
+    try {
+      await staffPost("/api/testOrder", {});
+    } catch (err) {
+      alert(`Couldn't place a test order.\n${err.message}`);
+    } finally {
+      setTestBusy(false);
+    }
+  };
   const nudgeBeforeAccept = (id, step) =>
     setAdjusts((a) => ({ ...a, [id]: cleanAdjust((a[id] || 0) + step) }));
   const acceptOrder = (id) =>
@@ -199,11 +211,15 @@ export default function KitchenDashboard() {
     soundRef.current = key;
     saveSound(key);
   };
+  // Test plays the tone for 4 seconds
+  const testStopRef = useRef(null);
   const testSound = (key) => {
     if (!audioCtxRef.current || !alertsEnabled) enableAlerts();
-    playSound(audioCtxRef.current, key);
+    testStopRef.current?.();
+    const stop = startRing(audioCtxRef.current, key);
+    testStopRef.current = stop;
+    setTimeout(stop, 4000);
   };
-  const playNewOrderChime = () => playSound(audioCtxRef.current, soundRef.current);
   useEffect(() => {
     if (!printingOrder) return;
     const timer = setTimeout(() => window.print(), 50);
@@ -257,7 +273,6 @@ export default function KitchenDashboard() {
             .map((o) => o.id)
             .filter((id) => !knownIdsRef.current.has(id));
           if (arrivedIds.length > 0) {
-            if (alertsEnabledRef.current) playNewOrderChime();
             setNewOrderIds((prev) => new Set([...prev, ...arrivedIds]));
             arrivedIds.forEach((id) => {
               clearTimeout(flashTimeoutsRef.current[id]);
@@ -351,14 +366,13 @@ export default function KitchenDashboard() {
     return () => clearTimeout(t);
   }, [waitSaved]);
 
-  // Keep chiming until every new order has been accepted.
+  // The tone plays non-stop while any order is waiting to be accepted.
   const unacceptedCount = orders.filter((o) => !o.acceptedAt && !completing[o.id]).length;
+  const ringing = unacceptedCount > 0 && alertsEnabled;
   useEffect(() => {
-    if (!unacceptedCount || !alertsEnabled) return undefined;
-    const id = setInterval(() => playNewOrderChime(), RING_EVERY_MS);
-    return () => clearInterval(id);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [unacceptedCount, alertsEnabled]);
+    if (!ringing) return undefined;
+    return startRing(audioCtxRef.current, soundKey);
+  }, [ringing, soundKey]);
 
   // Green NEW ORDER popup: the oldest order not accepted yet that staff
   // haven't opened with VIEW ORDER. Stays until Accept (or VIEW ORDER).
@@ -542,6 +556,10 @@ export default function KitchenDashboard() {
                 🔔 Enable Order Alerts
               </button>
             )}
+            {/* TEMPORARY: remove before launch */}
+            <button className="kitchen-logout kitchen-test" disabled={testBusy} onClick={placeTestOrder}>
+              {testBusy ? "Placing..." : "🧪 Test Order"}
+            </button>
             <button className="kitchen-logout" onClick={() => setShowPast(true)}>
               Past Orders
             </button>
@@ -640,7 +658,7 @@ export default function KitchenDashboard() {
                 </button>
               </div>
             ))}
-            <div className="sound-panel__hint">Turn the tablet volume all the way up. The sound repeats every 5 seconds until the order is accepted.</div>
+            <div className="sound-panel__hint">Turn the tablet volume all the way up. The tone plays non-stop until every new order is accepted.</div>
             <button type="button" className="sound-panel__done" onClick={() => setShowSounds(false)}>
               Done
             </button>
@@ -983,6 +1001,7 @@ export default function KitchenDashboard() {
         .kitchen-logout:hover {
           background: rgba(255, 255, 255, 0.25);
         }
+        .kitchen-test { background: #6a1b9a !important; color: #fff !important; border-color: #6a1b9a !important; }
         .sound-panel {
           margin: 10px 16px;
           padding: 14px;
