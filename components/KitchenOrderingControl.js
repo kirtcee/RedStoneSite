@@ -10,6 +10,7 @@
 // (utils/orderingStatus.js); the website and the server follow it within
 // seconds.
 import { useState } from "react";
+import KitchenSheet from "./KitchenSheet";
 import { doc, setDoc, serverTimestamp, Timestamp } from "firebase/firestore";
 import { db } from "../utils/firebaseConfig";
 import useOrderingStatus from "../hooks/useOrderingStatus";
@@ -50,6 +51,13 @@ export default function KitchenOrderingControl() {
   const [note, setNote] = useState(null); // { ok, text }
   const [showDays, setShowDays] = useState(false);
   const [newDay, setNewDay] = useState("");
+  const [open, setOpen] = useState(false);
+  const off = pausedNow || closedToday;
+  const barLabel = pausedNow
+    ? `⏸ PAUSED${status.pausedUntilMs ? ` until ${clock(status.pausedUntilMs)}` : ""}`
+    : closedToday
+    ? "CLOSED TODAY"
+    : "Online Ordering: ON";
 
   const save = async (data, okText) => {
     setSaving(true);
@@ -129,6 +137,12 @@ export default function KitchenOrderingControl() {
   };
 
   return (
+    <>
+    <button type="button" className={`kh-btn ${off ? "kh-btn--alert" : "kh-btn--ok"}`} onClick={() => setOpen(true)}>
+      {barLabel}
+    </button>
+    {open && (
+    <KitchenSheet title="Online Ordering" onClose={() => setOpen(false)}>
     <div className={`ko${pausedNow || closedToday ? " ko--off" : ""}`}>
       <div className="ko-row">
         <span className="ko-title">Online ordering:</span>
@@ -330,5 +344,8 @@ export default function KitchenOrderingControl() {
         }
       `}</style>
     </div>
+    </KitchenSheet>
+    )}
+    </>
   );
 }

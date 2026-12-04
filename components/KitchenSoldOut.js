@@ -5,6 +5,7 @@
 // add it, and the server refuses orders with it. Saved to settings/menu
 // (utils/availability.js).
 import { useState } from "react";
+import KitchenSheet from "./KitchenSheet";
 import { doc, setDoc, serverTimestamp } from "firebase/firestore";
 import { db } from "../utils/firebaseConfig";
 import useSoldOut from "../hooks/useSoldOut";
@@ -39,16 +40,19 @@ export default function KitchenSoldOut() {
   const names = [...soldOut].map(availabilityLabel);
 
   return (
+    <>
+    <button type="button" className={`kh-btn${names.length ? " kh-btn--warn" : ""}`} onClick={() => setOpen(true)}>
+      Sold Out{names.length ? ` (${names.length})` : ""}
+    </button>
+    {open && (
+    <KitchenSheet title="Sold Out Items" onClose={() => setOpen(false)}>
     <div className={`kso${names.length ? " kso--some" : ""}`}>
       <div className="kso-row">
         <span className="kso-title">Sold out:</span>
         <span className="kso-list">{names.length ? names.join(", ") : "Nothing. Everything is available."}</span>
-        <button type="button" className="kso-btn" onClick={() => setOpen((v) => !v)}>
-          {open ? "Done" : "Change"}
-        </button>
       </div>
       {error && <div className="kso-err">{error}</div>}
-      {open && (
+      {(
         <div className="kso-groups">
           <div className="kso-help">Tap an item to mark it sold out. Tap again when it's back.</div>
           {AVAILABILITY_GROUPS.map((g) => (
@@ -159,5 +163,8 @@ export default function KitchenSoldOut() {
         }
       `}</style>
     </div>
+    </KitchenSheet>
+    )}
+    </>
   );
 }

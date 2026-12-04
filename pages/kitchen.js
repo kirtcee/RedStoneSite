@@ -17,6 +17,7 @@ import {
 import { formatMoney } from "../components/Pricing";
 import KitchenItem from "../components/KitchenItem";
 import KitchenNewOrderPopup from "../components/KitchenNewOrderPopup";
+import KitchenSheet from "../components/KitchenSheet";
 import { loadRing, startRing } from "../utils/kitchenSounds";
 import { clockText, formatScheduleText } from "../utils/orderText";
 import { paymentLineFor } from "../utils/orderRules";
@@ -181,6 +182,8 @@ export default function KitchenDashboard() {
   // this one order via the .print-receipt/@media print rules).
   const [printingOrder, setPrintingOrder] = useState(null);
   const [showPast, setShowPast] = useState(false);
+  const [showMenu, setShowMenu] = useState(false); // ☰ menu
+  const [showWait, setShowWait] = useState(false); // wait-times pop-up
 
   useEffect(() => {
     alertsEnabledRef.current = alertsEnabled;
@@ -520,46 +523,62 @@ export default function KitchenDashboard() {
     <div className="kitchen">
       <header className="kitchen-header">
         <div className="kitchen-header__inner">
-          <h1>Kitchen Dashboard</h1>
-          <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
-            <span className="kitchen-count">
-              {visible.length} order{visible.length === 1 ? "" : "s"} open
-            </span>
+          <button type="button" className="kh-menu" aria-label="Menu" onClick={() => setShowMenu(true)}>
+            ☰
+          </button>
+          {/* the 3 controls; each opens a pop-up */}
+          <div className="kh-controls">
+            <KitchenOrderingControl />
+            <KitchenSoldOut />
+            <button type="button" className="kh-btn" onClick={() => setShowWait(true)}>
+              Wait: {waitTimes.carryout} / {waitTimes.delivery} min
+            </button>
+          </div>
+          <div className="kh-right">
+            {/* TEMPORARY: remove before launch */}
+            <button className="kh-btn kitchen-test" disabled={testBusy} onClick={placeTestOrder}>
+              {testBusy ? "Placing..." : "🧪 Test Order"}
+            </button>
             {alertsEnabled ? (
-              <span className="kitchen-alerts kitchen-alerts--on">🔔 Alerts On</span>
+              <span className="kitchen-alerts kitchen-alerts--on">🔔 On</span>
             ) : (
               <button className="kitchen-alerts kitchen-alerts--off" onClick={enableAlerts}>
                 🔔 Enable Order Alerts
               </button>
             )}
-            {/* TEMPORARY: remove before launch */}
-            <button className="kitchen-logout kitchen-test" disabled={testBusy} onClick={placeTestOrder}>
-              {testBusy ? "Placing..." : "🧪 Test Order"}
-            </button>
-            <button className="kitchen-logout" onClick={() => setShowPast(true)}>
-              Past Orders
-            </button>
-            <button className="kitchen-logout" onClick={() => window.open("/stats", "_blank")}>
-              Stats
-            </button>
-            <button
-              className="kitchen-logout"
-              onClick={() => signOut(auth).then(() => router.push("/kitchen-login"))}
-            >
-              Log Out
-            </button>
+            <span className="kitchen-count">
+              {visible.length} open
+            </span>
           </div>
         </div>
       </header>
 
+      {/* ☰ menu: things not needed often */}
+      {showMenu && (
+        <div className="kh-drawer-bg" onClick={() => setShowMenu(false)}>
+          <nav className="kh-drawer" onClick={(e) => e.stopPropagation()}>
+            <div className="kh-drawer__title">Kitchen</div>
+            <button type="button" onClick={() => { setShowMenu(false); setShowPast(true); }}>
+              Past Orders
+            </button>
+            <button type="button" onClick={() => { setShowMenu(false); window.open("/stats", "_blank"); }}>
+              Stats
+            </button>
+            <button type="button" onClick={() => signOut(auth).then(() => router.push("/kitchen-login"))}>
+              Log Out
+            </button>
+            <button type="button" className="kh-drawer__close" onClick={() => setShowMenu(false)}>
+              Close
+            </button>
+          </nav>
+        </div>
+      )}
+
       <main className="kitchen-body">
-        {/* Online ordering on/off (pause) and closed days */}
-        <KitchenOrderingControl />
-        {/* Sold-out items */}
-        <KitchenSoldOut />
         {/* Wait times customers see; can only go up from 20 / 45 min */}
+        {showWait && (
+        <KitchenSheet title="Wait Times Customers See" onClose={() => setShowWait(false)}>
         <div className="wait-panel">
-          <span className="wait-panel__title">Wait times customers see:</span>
           {[
             ["carryout", "Carryout"],
             ["delivery", "Delivery"],
@@ -620,6 +639,8 @@ export default function KitchenDashboard() {
             </div>
           )}
         </div>
+        </KitchenSheet>
+        )}
         <KitchenNewOrderPopup
           order={popupOrder}
           moreCount={Math.max(0, waitingOrders.length - 1)}
@@ -917,20 +938,84 @@ export default function KitchenDashboard() {
           font-family: var(--font-plain);
         }
         .kitchen-header {
+          position: sticky;
+          top: 0;
+          z-index: 50;
           background: #000000;
           color: #fff;
           box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
         }
         .kitchen-header__inner {
-          max-width: 1200px;
-          margin: 0 auto;
-          padding: 1rem 1.5rem;
+          padding: 10px 14px;
           display: flex;
-          align-items: baseline;
-          justify-content: space-between;
+          align-items: center;
           flex-wrap: wrap;
-          gap: 8px;
+          gap: 10px;
+          font-family: var(--font-plain);
         }
+        .kh-menu {
+          width: 48px;
+          height: 48px;
+          border: 2px solid rgba(255, 255, 255, 0.5);
+          border-radius: 8px;
+          background: transparent;
+          color: #fff;
+          font-size: 26px;
+          line-height: 1;
+          cursor: pointer;
+        }
+        .kh-controls { display: flex; flex-wrap: wrap; gap: 8px; flex: 1 1 auto; }
+        .kh-right { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-left: auto; }
+        :global(.kh-btn) {
+          min-height: 48px;
+          padding: 8px 14px;
+          border: 2px solid rgba(255, 255, 255, 0.5);
+          border-radius: 8px;
+          background: rgba(255, 255, 255, 0.1);
+          color: #fff;
+          font-family: var(--font-plain);
+          font-size: 17px;
+          font-weight: 800;
+          cursor: pointer;
+          white-space: nowrap;
+        }
+        :global(.kh-btn--ok) { border-color: #2e9e57; background: #1b7a3a; }
+        :global(.kh-btn--alert) { border-color: #ff6b6b; background: #c62828; }
+        :global(.kh-btn--warn) { border-color: #ffb300; background: #8a5a00; }
+        .kh-drawer-bg {
+          position: fixed;
+          inset: 0;
+          z-index: 950;
+          background: rgba(0, 0, 0, 0.5);
+        }
+        .kh-drawer {
+          position: absolute;
+          top: 0;
+          left: 0;
+          bottom: 0;
+          width: min(320px, 85vw);
+          display: flex;
+          flex-direction: column;
+          gap: 10px;
+          padding: 18px 16px;
+          background: #fff;
+          font-family: var(--font-plain);
+          box-shadow: 4px 0 24px rgba(0, 0, 0, 0.3);
+        }
+        .kh-drawer__title { font-size: 22px; font-weight: 900; text-transform: uppercase; margin-bottom: 6px; }
+        .kh-drawer button {
+          padding: 16px;
+          border: 2px solid #222;
+          border-radius: 10px;
+          background: #fff;
+          color: #111;
+          font-family: var(--font-plain);
+          font-size: 20px;
+          font-weight: 800;
+          text-align: left;
+          cursor: pointer;
+        }
+        .kh-drawer .kh-drawer__close { margin-top: auto; background: #111; color: #fff; text-align: center; }
         .kitchen-header h1 {
           margin: 0;
           font-family: var(--font-heading, "Oswald", sans-serif);
@@ -940,7 +1025,7 @@ export default function KitchenDashboard() {
           font-size: 1.4rem;
         }
         .kitchen-count {
-          font-size: 0.9rem;
+          font-size: 17px;
           opacity: 0.9;
           font-weight: 600;
         }
@@ -959,9 +1044,9 @@ export default function KitchenDashboard() {
         }
         .kitchen-test { background: #6a1b9a !important; color: #fff !important; border-color: #6a1b9a !important; }
         .kitchen-alerts {
-          font-size: 0.85rem;
-          font-weight: 700;
-          padding: 6px 12px;
+          font-size: 16px;
+          font-weight: 800;
+          padding: 10px 14px;
           border-radius: 20px;
           border: 1px solid rgba(255, 255, 255, 0.4);
         }
