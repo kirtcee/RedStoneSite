@@ -1,0 +1,219 @@
+/* styles/kitchenGlass.css
+ *
+ * EXPERIMENT: the "Glass" look for the kitchen screen (pages/kitchen.js),
+ * in the style of Apple's frosted-glass design: a soft blue gradient behind
+ * everything, see-through frosted panels with a bright edge, big rounded
+ * corners and tinted glass headers. Only applies when the kitchen root has
+ * the class "kitchen--glass" (turned on in the ☰ menu, saved per tablet).
+ *
+ * Every rule starts with "html .kitchen.kitchen--glass" so it beats the
+ * components' own styles. To drop the experiment: delete this file, its
+ * import in pages/_app.js and the Look switch in pages/kitchen.js.
+ */
+
+html .kitchen.kitchen--glass {
+  --glass: rgba(255, 255, 255, 0.16);
+  --glass-strong: rgba(255, 255, 255, 0.72);
+  --glass-edge: rgba(255, 255, 255, 0.45);
+  --glass-shine: inset 0 1px 0 rgba(255, 255, 255, 0.6), inset 0 -1px 0 rgba(255, 255, 255, 0.12);
+  --glass-shadow: 0 10px 30px rgba(20, 40, 90, 0.22);
+  --blur: blur(24px) saturate(170%);
+  font-family: -apple-system, "SF Pro Display", "SF Pro Text", system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  background:
+    radial-gradient(1200px 700px at 10% 0%, #8fd3ff 0%, transparent 60%),
+    radial-gradient(900px 700px at 100% 20%, #6c7bff 0%, transparent 55%),
+    radial-gradient(1000px 800px at 40% 100%, #39b6c9 0%, transparent 60%),
+    linear-gradient(135deg, #2a63d8 0%, #4f8ff0 45%, #2bb3c0 100%);
+  background-attachment: fixed;
+  letter-spacing: -0.01em;
+}
+
+/* ---------- top bar ---------- */
+html .kitchen.kitchen--glass .kitchen-header {
+  background: transparent;
+}
+html .kitchen.kitchen--glass .kh-menu,
+html .kitchen.kitchen--glass .kh-tabs,
+html .kitchen.kitchen--glass .kh-btn {
+  background: var(--glass);
+  border: 1px solid var(--glass-edge);
+  box-shadow: var(--glass-shine), var(--glass-shadow);
+  -webkit-backdrop-filter: var(--blur);
+  backdrop-filter: var(--blur);
+  color: #fff;
+}
+html .kitchen.kitchen--glass .kh-menu__dot { border-color: rgba(255, 255, 255, 0.85); }
+html .kitchen.kitchen--glass .kh-tab { color: rgba(255, 255, 255, 0.95); }
+html .kitchen.kitchen--glass .kh-tab.is-on {
+  background: rgba(255, 255, 255, 0.85);
+  color: #0b1f44;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.12);
+}
+html .kitchen.kitchen--glass .kh-tab__n { background: rgba(255, 255, 255, 0.28); }
+html .kitchen.kitchen--glass .kh-tab.is-on .kh-tab__n { background: #0b1f44; color: #fff; }
+html .kitchen.kitchen--glass .kh-btn--ok { background: rgba(28, 160, 85, 0.7); }
+html .kitchen.kitchen--glass .kh-btn--alert { background: rgba(225, 45, 45, 0.75); }
+html .kitchen.kitchen--glass .kh-btn--warn { background: rgba(230, 150, 20, 0.75); }
+html .kitchen.kitchen--glass .kitchen-test { background: rgba(140, 60, 200, 0.7) !important; }
+
+/* status strips and messages */
+html .kitchen.kitchen--glass .kh--ok { color: rgba(255, 255, 255, 0.9); }
+html .kitchen.kitchen--glass .kh-row {
+  border: 1px solid var(--glass-edge);
+  border-radius: 18px;
+  -webkit-backdrop-filter: var(--blur);
+  backdrop-filter: var(--blur);
+}
+html .kitchen.kitchen--glass .kh-row--amber { background: rgba(255, 226, 140, 0.78); }
+html .kitchen.kitchen--glass .kh-row--red { background: rgba(210, 40, 40, 0.8); }
+html .kitchen.kitchen--glass .kitchen-empty { color: rgba(255, 255, 255, 0.85); }
+
+/* ---------- order cards ---------- */
+html .kitchen.kitchen--glass .kc {
+  border-radius: 30px;
+  background: var(--glass-strong);
+  border: 1px solid rgba(255, 255, 255, 0.7);
+  box-shadow: var(--glass-shine), 0 18px 40px rgba(15, 35, 90, 0.28);
+  -webkit-backdrop-filter: var(--blur);
+  backdrop-filter: var(--blur);
+}
+html .kitchen.kitchen--glass .kc-head {
+  margin: 8px 8px 0;
+  border-radius: 24px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0) 60%), var(--head);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 6px 16px rgba(0, 0, 0, 0.15);
+}
+html .kitchen.kitchen--glass .kc-steps button { background: rgba(255, 255, 255, 0.28); border-radius: 999px; }
+html .kitchen.kitchen--glass .kc-sub,
+html .kitchen.kitchen--glass .kc-facts { border-color: rgba(10, 30, 70, 0.08); }
+html .kitchen.kitchen--glass .kc-items li { border-color: rgba(10, 30, 70, 0.07); }
+html .kitchen.kitchen--glass .kc-note,
+html .kitchen.kitchen--glass .kc-item__note { background: rgba(255, 226, 140, 0.6); border-radius: 14px; }
+html .kitchen.kitchen--glass .kc-tool,
+html .kitchen.kitchen--glass .kc-open {
+  background: rgba(255, 255, 255, 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  box-shadow: 0 2px 8px rgba(15, 35, 90, 0.1);
+}
+html .kitchen.kitchen--glass .kc-foot { border-top: 0; }
+html .kitchen.kitchen--glass .kc-action {
+  background: rgba(255, 255, 255, 0.6);
+  border: 1px solid rgba(255, 255, 255, 0.95);
+  box-shadow: var(--glass-shine), 0 4px 14px rgba(15, 35, 90, 0.14);
+  color: #0b1f44;
+}
+html .kitchen.kitchen--glass .kc-action--accept,
+html .kitchen.kitchen--glass .kc-action--done {
+  color: #fff;
+  border-color: rgba(255, 255, 255, 0.45);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.25), rgba(255, 255, 255, 0) 55%), var(--head);
+}
+
+/* ---------- full-screen order ---------- */
+html .kitchen.kitchen--glass .kd {
+  background: transparent;
+  -webkit-backdrop-filter: blur(40px) saturate(170%);
+  backdrop-filter: blur(40px) saturate(170%);
+  background-color: rgba(235, 242, 255, 0.55);
+}
+html .kitchen.kitchen--glass .kd-head {
+  margin: 12px 12px 0;
+  border-radius: 28px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0) 60%), var(--head);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 10px 24px rgba(0, 0, 0, 0.18);
+}
+html .kitchen.kitchen--glass .kd-round { background: rgba(255, 255, 255, 0.25); border: 1px solid rgba(255, 255, 255, 0.4); }
+html .kitchen.kitchen--glass .kd-main { gap: 12px; padding: 12px; }
+html .kitchen.kitchen--glass .kd-items {
+  border-radius: 28px;
+  background: var(--glass-strong);
+  border: 1px solid rgba(255, 255, 255, 0.8);
+  box-shadow: var(--glass-shine), var(--glass-shadow);
+}
+html .kitchen.kitchen--glass .kd-side { background: transparent; padding: 0; }
+html .kitchen.kitchen--glass .kd-box {
+  border-radius: 26px;
+  background: var(--glass-strong);
+  border: 1px solid rgba(255, 255, 255, 0.8);
+  box-shadow: var(--glass-shine), var(--glass-shadow);
+}
+html .kitchen.kitchen--glass .kd-note { background: rgba(255, 226, 140, 0.65); border-radius: 16px; }
+html .kitchen.kitchen--glass .kd-item { border-color: rgba(10, 30, 70, 0.07); }
+html .kitchen.kitchen--glass .kd-pill,
+html .kitchen.kitchen--glass .kd-round--light {
+  background: rgba(255, 255, 255, 0.6);
+  border: 1px solid rgba(255, 255, 255, 0.95);
+  box-shadow: 0 2px 8px rgba(15, 35, 90, 0.1);
+  color: #0b1f44;
+}
+html .kitchen.kitchen--glass .kd-foot {
+  margin: 0 12px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.8);
+  border-radius: 999px;
+  background: var(--glass-strong);
+  box-shadow: var(--glass-shine), var(--glass-shadow);
+}
+html .kitchen.kitchen--glass .kd-action {
+  background: rgba(255, 255, 255, 0.7);
+  border: 1px solid rgba(255, 255, 255, 0.95);
+  color: #0b1f44;
+}
+html .kitchen.kitchen--glass .kd-action--accept,
+html .kitchen.kitchen--glass .kd-action--done {
+  color: #fff;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.25), rgba(255, 255, 255, 0) 55%), var(--head);
+}
+
+/* ---------- new order alert ---------- */
+html .kitchen.kitchen--glass .nop {
+  background:
+    radial-gradient(800px 600px at 30% 20%, rgba(120, 255, 170, 0.55), transparent 60%),
+    radial-gradient(800px 600px at 80% 90%, rgba(0, 120, 70, 0.6), transparent 60%),
+    linear-gradient(135deg, #18a957, #0c7a44);
+}
+html .kitchen.kitchen--glass .nop__x {
+  background: rgba(255, 255, 255, 0.22);
+  border: 1px solid rgba(255, 255, 255, 0.5);
+  -webkit-backdrop-filter: var(--blur);
+  backdrop-filter: var(--blur);
+}
+html .kitchen.kitchen--glass .nop__circle {
+  background: rgba(255, 255, 255, 0.85);
+  border: 1px solid rgba(255, 255, 255, 0.95);
+  box-shadow: inset 0 2px 0 #fff, 0 20px 50px rgba(0, 60, 30, 0.35);
+}
+
+/* ---------- pop-ups and menu ---------- */
+html .kitchen.kitchen--glass .ks { background: rgba(20, 40, 90, 0.25); }
+html .kitchen.kitchen--glass .ks__card,
+html .kitchen.kitchen--glass .kh-drawer {
+  background: rgba(255, 255, 255, 0.7);
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  border-radius: 30px;
+  box-shadow: var(--glass-shine), 0 20px 50px rgba(15, 35, 90, 0.3);
+  -webkit-backdrop-filter: var(--blur);
+  backdrop-filter: var(--blur);
+}
+html .kitchen.kitchen--glass .kh-drawer { top: 12px; left: 12px; bottom: 12px; }
+html .kitchen.kitchen--glass .kh-drawer button {
+  background: rgba(255, 255, 255, 0.6);
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  border-radius: 18px;
+}
+html .kitchen.kitchen--glass .kh-drawer .kh-drawer__close { background: rgba(11, 31, 68, 0.85); color: #fff; }
+html .kitchen.kitchen--glass .undo-bar {
+  background: rgba(20, 30, 60, 0.75);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 999px;
+  -webkit-backdrop-filter: var(--blur);
+  backdrop-filter: var(--blur);
+}
+html .kitchen.kitchen--glass .kh-drawer .kh-look__opts { background: rgba(11, 31, 68, 0.1); }
+html .kitchen.kitchen--glass .kh-drawer .kh-look__opts button {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+html .kitchen.kitchen--glass .kh-drawer .kh-look__opts button.is-on { background: #0b1f44; color: #fff; }
+html .kitchen.kitchen--glass .kc-name { font-size: 26px; }
+html .kitchen.kitchen--glass .kc-head { padding: 12px 14px; }

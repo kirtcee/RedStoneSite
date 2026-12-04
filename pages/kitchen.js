@@ -183,6 +183,21 @@ export default function KitchenDashboard() {
   const [printingOrder, setPrintingOrder] = useState(null);
   const [showPast, setShowPast] = useState(false);
   const [showMenu, setShowMenu] = useState(false); // ☰ menu
+  // Look of the screen: "glass" (Apple-style frosted glass, experiment,
+  // styles/kitchenGlass.css) or "classic" (dark). Saved on this tablet.
+  const [look, setLook] = useState("glass");
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem("rs_kitchen_look");
+      if (saved === "classic" || saved === "glass") setLook(saved);
+    } catch {}
+  }, []);
+  const chooseLook = (l) => {
+    setLook(l);
+    try {
+      localStorage.setItem("rs_kitchen_look", l);
+    } catch {}
+  };
   const [showWait, setShowWait] = useState(false); // wait-times pop-up
 
   useEffect(() => {
@@ -431,14 +446,14 @@ export default function KitchenDashboard() {
 
   if (!authChecked || !isStaff) {
     return (
-      <div className="kitchen">
+      <div className={`kitchen${look === "glass" ? " kitchen--glass" : ""}`}>
         <p style={{ padding: 24 }}>Checking staff login…</p>
       </div>
     );
   }
 
   return (
-    <div className="kitchen">
+    <div className={`kitchen${look === "glass" ? " kitchen--glass" : ""}`}>
       <header className="kitchen-header">
         <div className="kitchen-header__inner">
           <button type="button" className="kh-menu" aria-label="Menu" onClick={() => setShowMenu(true)}>
@@ -477,6 +492,19 @@ export default function KitchenDashboard() {
         <div className="kh-drawer-bg" onClick={() => setShowMenu(false)}>
           <nav className="kh-drawer" onClick={(e) => e.stopPropagation()}>
             <div className="kh-drawer__title">Kitchen</div>
+            <div className="kh-look">
+              <span>Look</span>
+              <div className="kh-look__opts">
+                {[
+                  ["glass", "Glass"],
+                  ["classic", "Classic"],
+                ].map(([k, label]) => (
+                  <button key={k} type="button" className={look === k ? "is-on" : ""} onClick={() => chooseLook(k)}>
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
             <button type="button" onClick={() => { setShowMenu(false); setShowPast(true); }}>
               Past Orders
             </button>
@@ -909,6 +937,10 @@ export default function KitchenDashboard() {
           box-shadow: 4px 0 24px rgba(0, 0, 0, 0.3);
         }
         .kh-drawer__title { font-size: 22px; font-weight: 800; margin-bottom: 6px; }
+        .kh-look { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; font-size: 18px; font-weight: 700; }
+        .kh-look__opts { display: flex; gap: 4px; padding: 4px; border-radius: 999px; background: rgba(0, 0, 0, 0.08); }
+        .kh-drawer .kh-look__opts button { padding: 8px 14px; border: 0; border-radius: 999px; background: transparent; font-size: 16px; text-align: center; }
+        .kh-drawer .kh-look__opts button.is-on { background: #111; color: #fff; }
         .kh-drawer button {
           padding: 16px;
           border: 0;

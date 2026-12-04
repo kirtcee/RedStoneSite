@@ -10,6 +10,7 @@ import Script from "next/script";
 import { useRouter } from "next/router";
 import "../styles/globals.css";
 import "../styles/feast.css";
+import "../styles/kitchenGlass.css"; // kitchen "Glass" look (experiment), only active on the kitchen screen
 import Header from "../components/Header";
 import { CartProvider } from "../components/CartSystem";
 import CartEditOverlay from "../components/CartEditOverlay";
