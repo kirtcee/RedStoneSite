@@ -234,14 +234,14 @@ export default function OrderConfirmation() {
         {accepted && !order.cancelled && pickupTime && (
           <div className="oc-status oc-status--confirmed" role="status">
             <div className="oc-status__title">
-              {isDelivery ? `Estimated delivery: ${pickupTime}` : `Ready for pickup: ${pickupTime}`}
+              {isDelivery ? `Estimated delivery: ${pickupTime}` : `Pickup time: ${pickupTime}`}
             </div>
             <div className="oc-status__body">
               {timeMoved
                 ? "The store updated your time."
                 : isDelivery
                 ? "Delivery times are estimates and can change with traffic and weather."
-                : "The store has accepted your order."}
+                : "The store has accepted your order and will have it ready by then."}
             </div>
           </div>
         )}
@@ -285,7 +285,7 @@ export default function OrderConfirmation() {
             )}
             {accepted && pickupTime && order.orderTiming !== "later" && (
               <div style={{ display: "flex", justifyContent: "space-between" }}>
-                <div style={{ color: "#666" }}>{isDelivery ? "Estimated Delivery:" : "Ready Time:"}</div>
+                <div style={{ color: "#666" }}>{isDelivery ? "Estimated Delivery:" : "Pickup Time:"}</div>
                 <div style={{ fontWeight: 700 }}>{pickupTime}</div>
               </div>
             )}

@@ -335,7 +335,7 @@ export function buildTimeChangeEmail(order, id, newMs) {
   const subject = `Updated time for your Red Stone Pizza order #${ref}`;
   const lead = isDelivery
     ? `Your order #${ref} is now expected to arrive at about ${when}.`
-    : `Your order #${ref} will now be ready for pickup at about ${when}.`;
+    : `The new pickup time for your order #${ref} is about ${when}.`;
   const help = `Sorry for the change. Questions? Call us at ${STORE_PHONE} and mention order #${ref}.`;
   const html = `<div style="font-family:${FONT};font-size:16px;line-height:1.55;color:${INK};max-width:560px;">
   <p style="margin:0 0 14px;font-size:22px;font-weight:600;">Updated time</p>
