@@ -19,6 +19,7 @@ import KitchenItem from "../components/KitchenItem";
 import KitchenNewOrderPopup from "../components/KitchenNewOrderPopup";
 import KitchenSheet from "../components/KitchenSheet";
 import KitchenOrderCard from "../components/KitchenOrderCard";
+import KitchenOrderDetail from "../components/KitchenOrderDetail";
 import { loadRing, startRing } from "../utils/kitchenSounds";
 import { formatScheduleText } from "../utils/orderText";
 import { paymentLineFor } from "../utils/orderRules";
@@ -344,21 +345,24 @@ export default function KitchenDashboard() {
     return startRing(audioCtxRef.current);
   }, [ringing]);
 
-  // Green NEW ORDER popup: the oldest order not accepted yet that staff
-  // haven't opened with VIEW ORDER. Stays until Accept (or VIEW ORDER).
+  // Green "New order" screen: shows while there's a new order nobody has
+  // looked at yet. Tap it: the oldest new order opens full screen (to
+  // accept). X: back to the board. Either way the orders waiting at that
+  // moment count as seen; the next new order brings it back.
   const [viewedIds, setViewedIds] = useState(() => new Set());
   const waitingOrders = orders
     .filter((o) => !o.acceptedAt && !completing[o.id])
     .sort((a, b) => (toMs(a.createdAt) || 0) - (toMs(b.createdAt) || 0));
-  const popupOrder = waitingOrders.find((o) => !viewedIds.has(o.id)) || null;
-  const viewOrder = (id) => {
-    setViewedIds((v) => new Set([...v, id]));
-    setFilter("all");
-    setTimeout(
-      () => document.getElementById(`order-${id}`)?.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "start" }),
-      80
-    );
+  const unseen = waitingOrders.filter((o) => !viewedIds.has(o.id));
+  const markSeen = () => setViewedIds((v) => new Set([...v, ...waitingOrders.map((o) => o.id)]));
+  const openFromAlert = () => {
+    const first = unseen[0] || waitingOrders[0];
+    markSeen();
+    if (first) setDetailId(first.id);
   };
+
+  // Full-screen view of one order (tap a card, or from the green screen)
+  const [detailId, setDetailId] = useState(null);
 
   // Due time = the order's pickup / delivery time.
   const dueMs = (o) => toMs(o.pickupTime) ?? (toMs(o.createdAt) || 0) + 20 * 60000;
@@ -399,6 +403,7 @@ export default function KitchenDashboard() {
       adjust={adjusts[order.id] || 0}
       busy={!!busy[order.id]}
       flash={newOrderIds.has(order.id)}
+      onOpen={setDetailId}
       onNudge={nudgeBeforeAccept}
       onMove={moveOrderTime}
       onAccept={acceptOrder}
@@ -539,15 +544,9 @@ export default function KitchenDashboard() {
         </KitchenSheet>
         )}
         <KitchenNewOrderPopup
-          order={popupOrder}
-          moreCount={Math.max(0, waitingOrders.length - 1)}
-          waitTimes={waitTimes}
-          adjust={popupOrder ? adjusts[popupOrder.id] || 0 : 0}
-          now={now}
-          busy={popupOrder ? !!busy[popupOrder.id] : false}
-          onNudge={nudgeBeforeAccept}
-          onAccept={acceptOrder}
-          onView={viewOrder}
+          count={unseen.length ? waitingOrders.length : 0}
+          onOpen={openFromAlert}
+          onClose={markSeen}
           soundOff={!alertsEnabled}
           onEnableSound={enableAlerts}
         />
@@ -572,6 +571,29 @@ export default function KitchenDashboard() {
         )}
 
         <div className="kitchen-board">{shown.map((order) => renderCard(order))}</div>
+
+        {(() => {
+          const o = detailId ? visible.find((x) => x.id === detailId) : null;
+          if (!o) return null; // closes by itself once the order is completed or cancelled
+          return (
+            <KitchenOrderDetail
+              order={o}
+              now={now}
+              dueMs={dueMs(o)}
+              isLater={isLater(o)}
+              scheduledLabel={formatScheduled(o)}
+              waitTimes={waitTimes}
+              adjust={adjusts[o.id] || 0}
+              busy={!!busy[o.id]}
+              onClose={() => setDetailId(null)}
+              onNudge={nudgeBeforeAccept}
+              onMove={moveOrderTime}
+              onAccept={acceptOrder}
+              onComplete={startComplete}
+              onPrint={setPrintingOrder}
+            />
+          );
+        })()}
       </main>
 
       <KitchenPastOrders

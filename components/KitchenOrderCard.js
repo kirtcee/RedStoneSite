@@ -59,6 +59,39 @@ function Detail({ lines }) {
   ));
 }
 
+// Everything the card and the full-screen view show about an order's state
+// and time, worked out once.
+export function orderView(order, { now, dueMs, isLater, waitTimes, adjust }) {
+  const accepted = !!order.acceptedAt;
+  const isDelivery = order.serviceMethod === "Delivery";
+  const targetMs = accepted ? dueMs : acceptReadyMs(order, waitTimes, adjust || 0, now);
+  const left = Math.round((targetMs - now) / 60000);
+  const late = accepted && left < 0;
+  const state = !accepted ? "new" : late ? "late" : isLater ? "later" : "progress";
+  const items = order.items || [];
+  return {
+    accepted,
+    isDelivery,
+    targetMs,
+    left,
+    late,
+    state,
+    stateText: { new: "New", progress: "In progress", late: "Late", later: "Scheduled" }[state],
+    timeLabel: late ? "Late by" : isLater ? (isDelivery ? "Deliver at" : "Pickup at") : isDelivery ? "Delivered in" : "Ready in",
+    timeValue: isLater && accepted ? clockFor(targetMs) : shortMinutes(Math.abs(left)),
+    clockTime: isLater && accepted,
+    placedMin: order.createdAt?.toDate ? Math.max(0, Math.round((now - order.createdAt.toDate().getTime()) / 60000)) : null,
+    items,
+    count: items.reduce((t, it) => t + (Number(it.qty) || 1), 0),
+    addrText: addressText(order.deliveryAddress) || order.location,
+    extraPay: order.fees?.tipCents > 0 || order.doorPayment ? paymentLineFor(order, formatMoney) : null,
+    payText: payText(order),
+  };
+}
+
+export const HEAD_COLORS = { new: "#0b7a3b", progress: "#1f3fd1", late: "#8b1538", later: "#5b2d8e" };
+export { Icon, Detail };
+
 export default function KitchenOrderCard({
   order,
   now,
@@ -69,29 +102,24 @@ export default function KitchenOrderCard({
   adjust,
   busy,
   flash,
+  onOpen,
   onNudge,
   onMove,
   onAccept,
   onComplete,
   onPrint,
 }) {
-  const accepted = !!order.acceptedAt;
-  const isDelivery = order.serviceMethod === "Delivery";
-  const targetMs = accepted ? dueMs : acceptReadyMs(order, waitTimes, adjust || 0, now);
-  const left = Math.round((targetMs - now) / 60000);
-  const late = accepted && left < 0;
-  const state = !accepted ? "new" : late ? "late" : isLater ? "later" : "progress";
-  const stateText = { new: "New", progress: "In progress", late: "Late", later: "Scheduled" }[state];
-  const timeLabel = late ? "Late by" : isLater ? (isDelivery ? "Deliver at" : "Pickup at") : isDelivery ? "Delivered in" : "Ready in";
-  const placedMin = order.createdAt?.toDate ? Math.max(0, Math.round((now - order.createdAt.toDate().getTime()) / 60000)) : null;
-  const items = order.items || [];
-  const count = items.reduce((t, it) => t + (Number(it.qty) || 1), 0);
+  const v = orderView(order, { now, dueMs, isLater, waitTimes, adjust });
+  const { accepted, isDelivery, targetMs, left, state, stateText, timeLabel, placedMin, items, count, addrText, extraPay } = v;
   const nudge = (step) => (accepted ? onMove(order.id, step) : onNudge(order.id, step));
-  const addrText = addressText(order.deliveryAddress) || order.location;
-  const extraPay = order.fees?.tipCents > 0 || order.doorPayment ? paymentLineFor(order, formatMoney) : null;
+  // tapping the card (not one of its buttons) opens the full-screen view
+  const open = (e) => {
+    if (e.target.closest("button, a, input, select, textarea")) return;
+    onOpen?.(order.id);
+  };
 
   return (
-    <article id={`order-${order.id}`} className={`kc kc--${state}${flash ? " kc--flash" : ""}`}>
+    <article id={`order-${order.id}`} className={`kc kc--${state}${flash ? " kc--flash" : ""}`} onClick={open}>
       <header className="kc-head">
         <div className="kc-head__row">
           <span>{stateText}</span>
@@ -119,7 +147,7 @@ export default function KitchenOrderCard({
 
       <div className="kc-sub">
         <span>{isDelivery ? "Delivery" : "Carryout"}</span>
-        <span className={`kc-pay${order.paid ? " kc-pay--paid" : ""}`}>{payText(order)}</span>
+        <span className={`kc-pay${order.paid ? " kc-pay--paid" : ""}`}>{v.payText}</span>
       </div>
 
       <div className="kc-scroll">
@@ -236,6 +264,7 @@ export default function KitchenOrderCard({
           background: #fff;
           color: #111;
           scroll-snap-align: start;
+          cursor: pointer;
         }
         .kc--progress { --head: #1f3fd1; }
         .kc--late { --head: #8b1538; }
