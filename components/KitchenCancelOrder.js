@@ -55,13 +55,13 @@ export default function KitchenCancelOrder({ order }) {
         Cancel Order
         <style jsx>{`
           .kc-open {
-            padding: 8px 12px;
-            border: 1px solid #c62828;
-            border-radius: 6px;
+            padding: 10px 16px;
+            border: 1px solid #e3b4b4;
+            border-radius: 999px;
             background: #fff;
             color: #c62828;
             font: inherit;
-            font-size: 0.85rem;
+            font-size: 16px;
             font-weight: 700;
             cursor: pointer;
           }
@@ -87,7 +87,9 @@ export default function KitchenCancelOrder({ order }) {
         ))}
       </div>
       <div className="kc-note">
-        {paidOnline
+        {order.cardStatus === "held"
+          ? "Card only held (not accepted yet): the hold is released, they aren't charged."
+          : paidOnline
           ? `Paid online: ${formatMoney(order.totalCents || 0)} will be refunded to their card automatically.`
           : "Not paid yet: nothing to refund."}{" "}
         {order.contact?.email ? "The customer gets an email." : "No email on this order, so call the customer."}

@@ -54,10 +54,10 @@ export default function KitchenOrderingControl() {
   const [open, setOpen] = useState(false);
   const off = pausedNow || closedToday;
   const barLabel = pausedNow
-    ? `⏸ PAUSED${status.pausedUntilMs ? ` until ${clock(status.pausedUntilMs)}` : ""}`
+    ? `⏸ Paused${status.pausedUntilMs ? ` until ${clock(status.pausedUntilMs)}` : ""}`
     : closedToday
-    ? "CLOSED TODAY"
-    : "Online Ordering: ON";
+    ? "Closed today"
+    : "Ordering ON";
 
   const save = async (data, okText) => {
     setSaving(true);

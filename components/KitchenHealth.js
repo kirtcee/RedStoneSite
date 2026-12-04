@@ -195,7 +195,7 @@ export default function KitchenHealth({ ordersError, fromCacheSince, alertsEnabl
           <span className="kh-icon" aria-hidden="true">{i.level === "red" ? "⛔" : "⚠️"}</span>
           <span className="kh-text">{i.text}</span>
           {i.action && (
-            <button type="button" className="kh-btn" onClick={i.action.onClick}>
+            <button type="button" className="khl-btn" onClick={i.action.onClick}>
               {i.action.label}
             </button>
           )}
@@ -212,21 +212,20 @@ const styles = `
     margin: 0 0 12px;
   }
   .kh--ok {
-    padding: 8px 14px;
-    border-radius: 8px;
-    background: #e8f5e9;
-    color: #1b5e20;
-    font-size: 15px;
+    margin: 0 0 8px;
+    padding: 0 4px;
+    color: #7bd88f;
+    font-size: 14px;
     font-weight: 600;
   }
   .kh-row {
     display: flex;
     align-items: center;
     gap: 10px;
-    padding: 12px 14px;
+    padding: 8px 12px;
     margin-bottom: 6px;
-    border-radius: 8px;
-    font-size: 18px;
+    border-radius: 12px;
+    font-size: 16px;
     font-weight: 700;
     line-height: 1.3;
   }
@@ -241,11 +240,11 @@ const styles = `
   }
   .kh-icon { font-size: 20px; }
   .kh-text { flex: 1 1 auto; }
-  .kh-btn {
+  .khl-btn {
     flex: 0 0 auto;
-    padding: 8px 14px;
+    padding: 6px 14px;
     border: 0;
-    border-radius: 6px;
+    border-radius: 999px;
     background: #111;
     color: #fff;
     font: inherit;
