@@ -19,7 +19,14 @@ const digits = (s) => String(s || "").replace(/\D/g, "");
 function when(ts) {
   const d = ts?.toDate ? ts.toDate() : null;
   if (!d) return "N/A";
-  return d.toLocaleString([], { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+  return d.toLocaleString("en-US", {
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+    timeZone: "America/Toronto",
+  });
 }
 
 export default function KitchenPastOrders({ open, onClose, describeItem, onPrint }) {
@@ -144,7 +151,6 @@ export default function KitchenPastOrders({ open, onClose, describeItem, onPrint
                       {(o.items || []).map((it, i) => (
                         <li key={i}>
                           <strong>{it.qty || 1}×</strong> {describeItem(it)}
-                          {it.note && <em> (Note: {it.note})</em>}
                         </li>
                       ))}
                     </ul>

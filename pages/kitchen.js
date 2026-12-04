@@ -14,9 +14,10 @@ import {
   setDoc,
   serverTimestamp,
 } from "firebase/firestore";
-import { formatMoney, describePizzaFull } from "../components/Pricing";
+import { formatMoney } from "../components/Pricing";
+import KitchenItem from "../components/KitchenItem";
+import { clockText, formatScheduleText } from "../utils/orderText";
 import { paymentLineFor } from "../utils/orderRules";
-import { comboNameFor, comboItemLabel } from "../utils/comboCatalog";
 import { STAFF_EMAIL } from "../utils/kitchenAuth";
 import KitchenHealth from "../components/KitchenHealth";
 import KitchenPastOrders from "../components/KitchenPastOrders";
@@ -42,28 +43,16 @@ function minutesText(total) {
 }
 const toMs = (ts) => (ts?.toDate ? ts.toDate().getTime() : null);
 
-function describeItem(item) {
-  if (!item) return "Item";
-  if (item.type === "pizza-byo") return describePizzaFull(item);
-  if (item.type === "pizza-specialty") return item.name || "Specialty Pizza";
-  if (item.type === "wings") return [`${item.count} Wings`, item.sauce].filter(Boolean).join(", ");
-  if (item.type === "side") return item.summary || item.name || "Side";
-  if (item.type === "special") return item.summary || item.name || "Special";
-  if (item.type === "combo") return comboNameFor(item.comboId);
-  return item.summary || "Item";
-}
+// item text for staff (components/KitchenItem.js), also used by Past Orders
+const describeItem = (item) => <KitchenItem item={item} />;
 
 function formatScheduled(order) {
   if (order.orderTiming !== "later" || !order.schedule?.date) return null;
-  const d = new Date(`${order.schedule.date}T${order.schedule.time || "00:00"}:00`);
-  if (isNaN(d.getTime())) return `${order.schedule.date} ${order.schedule.time || ""}`.trim();
-  return d.toLocaleString([], {
-    weekday: "short",
-    month: "short",
-    day: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
+  // "Sat, Dec 5 at 7:00 PM" (12-hour, whatever the tablet's clock setting)
+  return (
+    formatScheduleText(order.schedule.date, order.schedule.time) ||
+    `${order.schedule.date} ${order.schedule.time || ""}`.trim()
+  );
 }
 
 export default function KitchenDashboard() {
@@ -476,29 +465,18 @@ export default function KitchenDashboard() {
               <ul className="order-items">
                 {(order.items || []).map((it, i) => (
                   <li key={i}>
-                    <span className="order-items__qty">{it.qty || 1}×</span>
+                    <span className={`order-items__qty${(it.qty || 1) > 1 ? " order-items__qty--many" : ""}`}>{it.qty || 1}×</span>
                     {describeItem(it)}
-                    {it.type === "combo" && it.meta?.items && (
-                      <ul className="order-items__combo-children">
-                        {Object.entries(it.meta.items).map(([key, child]) => (
-                          <li key={key}>
-                            <strong>{comboItemLabel(key)}:</strong>{" "}
-                            {child?.summary || "Not customized yet"}
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                    {it.note && <div className="order-items__note">Note: {it.note}</div>}
                   </li>
                 ))}
               </ul>
 
               <div className="order-card__meta">
                 <span>
-                  Placed {order.createdAt?.toDate ? order.createdAt.toDate().toLocaleTimeString() : "N/A"}
+                  Placed {clockText(order.createdAt) || "N/A"}
                 </span>
                 {!scheduledLabel && order.pickupTime?.toDate && (
-                  <span>Pickup {order.pickupTime.toDate().toLocaleTimeString()}</span>
+                  <span>Pickup {clockText(order.pickupTime)}</span>
                 )}
               </div>
 
@@ -697,7 +675,13 @@ export default function KitchenDashboard() {
             <br />
             Placed:{" "}
             {printingOrder.createdAt?.toDate
-              ? printingOrder.createdAt.toDate().toLocaleString()
+              ? printingOrder.createdAt.toDate().toLocaleString("en-US", {
+                  month: "short",
+                  day: "numeric",
+                  hour: "numeric",
+                  minute: "2-digit",
+                  timeZone: "America/Toronto",
+                })
               : "N/A"}
             <br />
             Service: {printingOrder.serviceMethod || "N/A"}
@@ -719,16 +703,6 @@ export default function KitchenDashboard() {
             {(printingOrder.items || []).map((it, i) => (
               <li key={i}>
                 {it.qty || 1}× {describeItem(it)}
-                {it.note && <div>NOTE: {it.note}</div>}
-                {it.type === "combo" && it.meta?.items && (
-                  <ul>
-                    {Object.entries(it.meta.items).map(([key, child]) => (
-                      <li key={key}>
-                        {comboItemLabel(key)}: {child?.summary || "Not customized yet"}
-                      </li>
-                    ))}
-                  </ul>
-                )}
               </li>
             ))}
           </ul>
@@ -1114,14 +1088,23 @@ export default function KitchenDashboard() {
           padding: 0;
           display: flex;
           flex-direction: column;
-          gap: 4px;
-          font-size: 0.9rem;
+          gap: 0;
+          font-size: 17px;
           color: #222;
         }
+        .order-items > li { padding: 6px 0; border-bottom: 1px solid #e3e3e3; }
+        .order-items > li:last-child { border-bottom: 0; }
         .order-items__qty {
-          font-weight: 700;
+          font-weight: 800;
           color: #000000;
           margin-right: 6px;
+        }
+        /* more than one of the same item: easy to miss, so boxed */
+        .order-items__qty--many {
+          padding: 0 6px;
+          border-radius: 4px;
+          background: #000;
+          color: #fff;
         }
         .order-note {
           margin: 6px 0 8px;
