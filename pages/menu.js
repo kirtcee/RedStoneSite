@@ -737,9 +737,9 @@ function MenuBody() {
                   </div>
                 </div>
                 <div className="eta-right">
-                  Your {service === "delivery" ? "Delivery" : "Carryout"} will be ready in about{" "}
-                  <strong>{service === "delivery" ? waitTimes.delivery : waitTimes.carryout} minutes</strong> after you
-                  place your order.
+                  Estimated wait: about{" "}
+                  <strong>{service === "delivery" ? waitTimes.delivery : waitTimes.carryout} minutes</strong>. Your exact
+                  time is confirmed when the store accepts your order.
                 </div>
               </div>
 

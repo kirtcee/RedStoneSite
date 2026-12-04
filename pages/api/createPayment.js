@@ -16,6 +16,12 @@ import { getOrderingStatus } from "../../utils/orderingStatusServer";
 import { getSoldOut } from "../../utils/availabilityServer";
 import { getStripe } from "../../utils/stripeServer";
 
+const HOLD_MAX_MS = 6 * 24 * 3600 * 1000;
+function holdCard(order) {
+  const due = order.pickupTime?.toMillis ? order.pickupTime.toMillis() : Date.now();
+  return due - Date.now() < HOLD_MAX_MS;
+}
+
 function reject(res, status, reason) {
   res.status(status).json({ ok: false, reason });
 }
@@ -64,6 +70,10 @@ async function handle(req, res) {
         amount: order.totalCents,
         currency: "cad",
         automatic_payment_methods: { enabled: true },
+        // Hold the money now and only take it when the kitchen accepts the
+        // order (utils/stripeServer.js captureCardOrder). Banks keep a hold
+        // about 7 days, so orders scheduled further out are charged at once.
+        capture_method: holdCard(order) ? "manual" : "automatic",
         description: `Red Stone Pizza online order ${orderId}`,
         // Stripe's own receipt only while our confirmation email is off (utils/orderEmail.js)
         receipt_email: emailConfigured() ? undefined : order.contact.email || undefined,

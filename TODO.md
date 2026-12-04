@@ -18,6 +18,9 @@ branch; merging it into `main` is what puts it on the live site.
 - [x] Desktop home page DELIVERY / CARRYOUT buttons: styles fixed.
 
 ### Owner settings
+- [ ] **Stripe test webhook**: Developers → Webhooks → your preview
+      destination → Edit → also tick `payment_intent.amount_capturable_updated`
+      (cards are now held at checkout and charged on Accept).
 - [ ] **reCAPTCHA keys** (invisible bot check, code done): google.com/recaptcha/admin
       → create → **Score based (v3)** → domains `redstonepizza.net`,
       `vercel.app`, `localhost`. In Vercel (Production + Preview) and
@@ -45,6 +48,10 @@ branch; merging it into `main` is what puts it on the live site.
       tip; ASAP and scheduled; a coupon, a combo, the 1/3-topping deals; item
       notes and an order note. Check each on the kitchen screen, the printed
       receipt, the confirmation page and the email.
+- [ ] **Order timing**: confirmation page says "waiting", then "confirmed"
+      after Accept; -5 / +5 before and after Accept; email arrives on Accept;
+      a 10+ minute change sends an "updated time" email; cancelling a card
+      order before Accept releases the hold.
 - [ ] **Kitchen tools**: Accept, Undo, Past Orders, wait times, pause online
       orders + a closed day, sold-out an item, cancel + refund a card order.
 - [ ] **"Use my location"** on delivery on a real iPhone (if nothing fills
@@ -72,8 +79,8 @@ Domains → DNS, find the email records (MX / TXT) — **never touch those**.
        for `@` and `www` with Vercel's; wait until Vercel shows them valid and
        the site loads on redstonepizza.net.
 4. [ ] **Stripe live webhook**: new destination
-       `https://redstonepizza.net/api/stripeWebhook` (event
-       `payment_intent.succeeded`, no `#`), put its `whsec_` secret in
+       `https://redstonepizza.net/api/stripeWebhook` (events
+       `payment_intent.succeeded` AND `payment_intent.amount_capturable_updated`, no `#`), put its `whsec_` secret in
        `STRIPE_WEBHOOK_SECRET` (Production), redeploy.
 5. [ ] **Stripe Apple Pay**: Settings → Payment method domains → add
        redstonepizza.net.

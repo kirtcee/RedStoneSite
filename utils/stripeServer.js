@@ -16,7 +16,6 @@
 //      (pages/api/finalizePayment.js) AND by Stripe's webhook
 //      (pages/api/stripeWebhook.js), whichever comes first; running it twice
 //      is harmless.
-import { emailOrderAndRecord } from "./orderEmail";
 import { adminDb } from "./firebaseAdmin";
 import { FieldValue } from "firebase-admin/firestore";
 import { pickupTimeFor } from "./orderBuilder";
@@ -55,11 +54,16 @@ export async function finalizeCardOrder(orderId) {
     expand: ["latest_charge"],
   });
   if (intent.status === "processing") return { ok: true, status: "processing" };
-  if (intent.status !== "succeeded") return { ok: true, status: "unpaid" };
-  if (intent.amount_received < pending.order.totalCents || intent.currency !== "cad") {
-    console.error("finalizeCardOrder: amount mismatch", orderId, intent.amount_received, pending.order.totalCents);
+  // "requires_capture": the bank approved and is holding the money; it's
+  // taken when the kitchen accepts (captureCardOrder below).
+  const held = intent.status === "requires_capture";
+  if (intent.status !== "succeeded" && !held) return { ok: true, status: "unpaid" };
+  const amount = held ? intent.amount_capturable : intent.amount_received;
+  if (amount < pending.order.totalCents || intent.currency !== "cad") {
+    console.error("finalizeCardOrder: amount mismatch", orderId, amount, pending.order.totalCents);
     return { ok: true, status: "unpaid" };
   }
+  const cardInfo = intent.latest_charge?.payment_method_details?.card;
 
   const waitTimes = await getWaitTimes();
 
@@ -81,6 +85,8 @@ export async function finalizeCardOrder(orderId) {
       paid: true,
       paymentMethod: "card",
       paymentIntentId: intent.id,
+      cardStatus: held ? "held" : "captured",
+      card: cardInfo ? { brand: cardInfo.brand, last4: cardInfo.last4 } : null,
       // "Now" orders count from when they were paid, not when checkout began.
       pickupTime: pickupTimeFor(
         order.orderTiming,
@@ -92,13 +98,23 @@ export async function finalizeCardOrder(orderId) {
     tx.update(pendingRef, { status: "paid", paidAt: FieldValue.serverTimestamp() });
   });
 
-  // Confirmation email, only from the call that created the order.
-  if (created) {
-    const saved = await orderRef.get();
-    const card = intent.latest_charge?.payment_method_details?.card;
-    const forEmail = { ...(saved.exists ? saved.data() : created), card: card ? { brand: card.brand, last4: card.last4 } : null };
-    await emailOrderAndRecord(orderRef, forEmail, orderId, FieldValue);
-  }
-
+  // The confirmation email is sent when the kitchen accepts (pages/api/acceptOrder.js).
   return { ok: true, status: "paid" };
+}
+
+// Takes the money held on a card order (called when the kitchen accepts it).
+// Returns { ok: true } or { ok: false, reason }. Safe to call twice.
+export async function captureCardOrder(order) {
+  if (order?.paymentMethod !== "card" || order?.cardStatus !== "held") return { ok: true };
+  try {
+    const stripe = await getStripe();
+    const intent = await stripe.paymentIntents.retrieve(order.paymentIntentId);
+    if (intent.status === "succeeded") return { ok: true };
+    if (intent.status !== "requires_capture") return { ok: false, reason: `card_${intent.status}` };
+    await stripe.paymentIntents.capture(order.paymentIntentId, {}, { idempotencyKey: `capture-${order.paymentIntentId}` });
+    return { ok: true };
+  } catch (e) {
+    console.error("captureCardOrder failed", e?.code, e?.message);
+    return { ok: false, reason: `capture_failed: ${String(e?.code || e?.message || "error").slice(0, 80)}` };
+  }
 }

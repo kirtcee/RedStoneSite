@@ -23,6 +23,7 @@ import KitchenPastOrders from "../components/KitchenPastOrders";
 import KitchenCancelOrder from "../components/KitchenCancelOrder";
 import KitchenSoldOut from "../components/KitchenSoldOut";
 import { MIN_WAIT, MAX_WAIT, WAIT_STEP, readWaitTimes } from "../utils/waitTimes";
+import { TIME_STEP, acceptReadyMs, cleanAdjust, clockFor } from "../utils/orderTiming";
 
 const UNDO_MS = 8000; // how long "Undo" shows after Mark Completed
 const LATER_AFTER_MS = 30 * 60000; // scheduled orders due further out than this go in "Later"
@@ -103,14 +104,48 @@ export default function KitchenDashboard() {
     });
   };
 
-  const acceptOrder = async (id) => {
+  // Accept and +5 / -5 go through the server (pages/api/acceptOrder.js,
+  // updateOrderTime.js): it sets the confirmed time, takes the money held
+  // on a card order and emails the customer.
+  const [adjusts, setAdjusts] = useState({}); // order id -> minutes added before Accept
+  const [busy, setBusy] = useState({}); // order id -> true while a request runs
+  const staffPost = async (url, body) => {
+    const idToken = await auth.currentUser?.getIdToken();
+    const res = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ idToken, ...body }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.ok) throw new Error(data.reason || `HTTP ${res.status}`);
+    return data;
+  };
+  const runFor = async (id, job, failText) => {
+    if (busy[id]) return;
+    setBusy((b) => ({ ...b, [id]: true }));
     try {
-      await updateDoc(doc(db, "orders", id), { acceptedAt: serverTimestamp() });
+      await job();
     } catch (err) {
-      console.error("Could not accept order", err);
-      alert("Couldn't accept the order. Check the connection and try again.");
+      console.error(failText, err);
+      alert(`${failText}\n${err.message}`);
+    } finally {
+      setBusy((b) => {
+        const next = { ...b };
+        delete next[id];
+        return next;
+      });
     }
   };
+  const nudgeBeforeAccept = (id, step) =>
+    setAdjusts((a) => ({ ...a, [id]: cleanAdjust((a[id] || 0) + step) }));
+  const acceptOrder = (id) =>
+    runFor(
+      id,
+      () => staffPost("/api/acceptOrder", { orderId: id, adjust: adjusts[id] || 0 }),
+      "Couldn't accept the order. If it was paid by card, the card may have been declined; call the customer."
+    );
+  const moveOrderTime = (id, step) =>
+    runFor(id, () => staffPost("/api/updateOrderTime", { orderId: id, delta: step }), "Couldn't change the time. Check the connection and try again.");
 
   // Carryout / delivery wait times (settings/waitTimes): the kitchen can
   // raise them when busy, never below 20 / 45 minutes.
@@ -348,14 +383,43 @@ export default function KitchenDashboard() {
                 newOrderIds.has(order.id) ? "order-card--new" : ""
               } ${accepted ? "" : "order-card--unaccepted"}`}
             >
-              {!accepted && (
-                <button type="button" className="accept-btn" onClick={() => acceptOrder(order.id)}>
-                  New Order: Tap to Accept
-                </button>
-              )}
+              {!accepted && (() => {
+                const readyMs = acceptReadyMs(order, waitTimes, adjusts[order.id] || 0, now);
+                const mins = Math.max(0, Math.round((readyMs - now) / 60000));
+                const word = order.serviceMethod === "Delivery" ? "Delivered" : "Ready";
+                return (
+                  <div className="accept-box">
+                    <div className="time-adjust">
+                      <button type="button" className="time-btn" onClick={() => nudgeBeforeAccept(order.id, -TIME_STEP)}>
+                        -{TIME_STEP}
+                      </button>
+                      <div className="time-adjust__value">
+                        {word} in {mins} min
+                        <span>at {clockFor(readyMs)}</span>
+                      </div>
+                      <button type="button" className="time-btn" onClick={() => nudgeBeforeAccept(order.id, TIME_STEP)}>
+                        +{TIME_STEP}
+                      </button>
+                    </div>
+                    <button type="button" className="accept-btn" disabled={!!busy[order.id]} onClick={() => acceptOrder(order.id)}>
+                      {busy[order.id] ? "Accepting..." : "New Order: Tap to Accept"}
+                    </button>
+                  </div>
+                );
+              })()}
               <div className={`order-timer order-timer--${timerState}`}>
                 <span className="order-timer__due">{timerText}</span>
                 {placedMin != null && <span className="order-timer__placed">Placed {placedMin} min ago</span>}
+                {accepted && (
+                  <span className="order-timer__adjust">
+                    <button type="button" className="time-btn time-btn--small" disabled={!!busy[order.id]} onClick={() => moveOrderTime(order.id, -TIME_STEP)}>
+                      -{TIME_STEP}
+                    </button>
+                    <button type="button" className="time-btn time-btn--small" disabled={!!busy[order.id]} onClick={() => moveOrderTime(order.id, TIME_STEP)}>
+                      +{TIME_STEP}
+                    </button>
+                  </span>
+                )}
               </div>
               <div className="order-card__top">
                 <div>
@@ -366,7 +430,9 @@ export default function KitchenDashboard() {
                   <span className="order-service">{order.serviceMethod || "N/A"}</span>
                   {/* So staff never charge a customer who already paid online */}
                   <span className={`order-pay${order.paid ? " order-pay--paid" : ""}`}>
-                    {order.paid
+                    {order.cardStatus === "held"
+                      ? "Card Held: Charged on Accept"
+                      : order.paid
                       ? "Paid Online"
                       : order.serviceMethod === "Delivery"
                       ? order.doorPayment?.method === "cash"
@@ -731,6 +797,40 @@ export default function KitchenDashboard() {
           cursor: pointer;
           animation: accept-pulse 1.2s ease-in-out infinite;
         }
+        .accept-btn:disabled { opacity: 0.6; animation: none; cursor: wait; }
+        .accept-box { margin: 0 0 10px; }
+        .accept-box .accept-btn { margin: 0; }
+        .time-adjust {
+          display: flex;
+          align-items: center;
+          gap: 10px;
+          margin: 0 0 8px;
+          font-family: var(--font-plain);
+        }
+        .time-adjust__value {
+          flex: 1;
+          text-align: center;
+          font-size: 20px;
+          font-weight: 800;
+          line-height: 1.2;
+        }
+        .time-adjust__value span { display: block; font-size: 16px; font-weight: 600; color: #555; }
+        .time-btn {
+          min-width: 64px;
+          padding: 12px 10px;
+          border: 2px solid #222;
+          border-radius: 8px;
+          background: #fff;
+          color: #222;
+          font-family: var(--font-plain);
+          font-size: 20px;
+          font-weight: 800;
+          cursor: pointer;
+        }
+        .time-btn:active { background: #eee; }
+        .time-btn:disabled { opacity: 0.5; cursor: wait; }
+        .time-btn--small { min-width: 48px; padding: 4px 8px; font-size: 16px; border-width: 1.5px; }
+        .order-timer__adjust { display: inline-flex; gap: 6px; margin-left: auto; }
         @keyframes accept-pulse {
           0%, 100% { filter: brightness(1); }
           50% { filter: brightness(1.25); }
@@ -740,7 +840,8 @@ export default function KitchenDashboard() {
         .order-timer {
           display: flex;
           justify-content: space-between;
-          align-items: baseline;
+          align-items: center;
+          flex-wrap: wrap;
           gap: 10px;
           margin: 0 0 10px;
           padding: 8px 12px;

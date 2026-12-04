@@ -3,8 +3,9 @@
 // Stripe calls this when a payment succeeds, so a paid order still reaches
 // the kitchen even if the customer closed the page before the browser
 // could report back. Set up in Stripe: Developers -> Webhooks -> Add
-// endpoint -> https://<your-domain>/api/stripeWebhook with the event
-// payment_intent.succeeded, then put its signing secret (whsec_...) in the
+// endpoint -> https://<your-domain>/api/stripeWebhook with the events
+// payment_intent.succeeded AND payment_intent.amount_capturable_updated,
+// then put its signing secret (whsec_...) in the
 // STRIPE_WEBHOOK_SECRET environment variable.
 import { getStripe, finalizeCardOrder } from "../../utils/stripeServer";
 
@@ -47,7 +48,9 @@ export default async function handler(req, res) {
   }
 
   try {
-    if (event.type === "payment_intent.succeeded") {
+    // succeeded: charged at once; amount_capturable_updated: card held until
+    // the kitchen accepts (both need adding to the webhook destination in Stripe)
+    if (event.type === "payment_intent.succeeded" || event.type === "payment_intent.amount_capturable_updated") {
       const orderId = event.data.object?.metadata?.pendingOrderId;
       if (orderId) await finalizeCardOrder(orderId);
     }

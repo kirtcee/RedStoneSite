@@ -18,7 +18,6 @@ import { quoteDelivery } from "../../utils/deliveryQuote";
 import { getWaitTimes } from "../../utils/waitTimesServer";
 import { getOrderingStatus } from "../../utils/orderingStatusServer";
 import { getSoldOut } from "../../utils/availabilityServer";
-import { emailOrderAndRecord } from "../../utils/orderEmail";
 import { MAX_OPEN_PAY_LATER } from "../../utils/orderRules";
 
 function reject(res, status, reason) {
@@ -78,9 +77,7 @@ async function handle(req, res) {
       ...built.order,
       createdAt: FieldValue.serverTimestamp(),
     });
-    // Confirmation email (utils/orderEmail.js). Finished before replying so
-    // the confirmation page can say it was sent; it never fails the order.
-    await emailOrderAndRecord(ref, built.order, ref.id, FieldValue);
+    // The confirmation email goes out when the kitchen accepts (pages/api/acceptOrder.js).
     res.status(200).json({ ok: true, id: ref.id });
   } catch (e) {
     console.error("placeOrder: Firestore write failed", e);

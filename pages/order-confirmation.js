@@ -3,12 +3,16 @@ import { useRouter } from "next/router";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { db } from "../utils/firebaseConfig";
-import { doc, getDoc } from "firebase/firestore";
+import { doc, getDoc, onSnapshot } from "firebase/firestore";
 import { useCart } from "../components/CartSystem";
 import { finalizeCardPayment } from "../utils/saveOrder";
 import { formatMoney, priceLineItem } from "../components/Pricing";
 import { comboItemLabel } from "../utils/comboCatalog";
 import { getNameAndSubtitle, orderRef, formatScheduleText } from "../utils/orderText";
+import { STORE_PHONE } from "../utils/orderRules";
+
+const PHONE = STORE_PHONE || "905-385-9888";
+const SLOW_CONFIRM_MS = 2 * 60000; // after this, "the store hasn't confirmed yet" + phone number
 
 export default function OrderConfirmation() {
   const router = useRouter();
@@ -110,6 +114,30 @@ export default function OrderConfirmation() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [router.isReady, orderId]);
 
+  // Live updates: once the order has loaded, follow it so the page switches
+  // from "waiting for the store" to "confirmed" (and shows time changes or a
+  // cancel) without a refresh.
+  const haveOrder = !!order;
+  useEffect(() => {
+    if (!haveOrder || typeof orderId !== "string") return undefined;
+    return onSnapshot(
+      doc(db, "orders", orderId),
+      (snap) => {
+        if (snap.exists()) setOrder(snap.data());
+      },
+      (err) => console.error("order updates stopped:", err)
+    );
+  }, [haveOrder, orderId]);
+
+  // ticks while waiting, for the "hasn't confirmed yet" note
+  const [now, setNow] = useState(() => Date.now());
+  const waiting = haveOrder && !order.acceptedAt && !order.cancelled;
+  useEffect(() => {
+    if (!waiting) return undefined;
+    const id = setInterval(() => setNow(Date.now()), 15000);
+    return () => clearInterval(id);
+  }, [waiting]);
+
   if (loading) {
     return (
       <main className="container ph-no-capture" style={{ paddingTop: "32px", paddingBottom: "32px" }}>
@@ -155,6 +183,12 @@ export default function OrderConfirmation() {
   }
 
   const items = Array.isArray(order.items) ? order.items : [];
+  const accepted = !!order.acceptedAt;
+  const isDelivery = order.serviceMethod === "Delivery";
+  const placedMs = order.createdAt?.toDate ? order.createdAt.toDate().getTime() : now;
+  const slowConfirm = waiting && now - placedMs > SLOW_CONFIRM_MS;
+  const timeMoved =
+    accepted && order.confirmedPickupMs && order.pickupTime?.toMillis && order.pickupTime.toMillis() !== order.confirmedPickupMs;
   const pickupTime = order.pickupTime?.toDate
     ? order.pickupTime.toDate().toLocaleTimeString([], { hour: "numeric", minute: "2-digit", timeZone: "America/Toronto" })
     : null;
@@ -170,7 +204,7 @@ export default function OrderConfirmation() {
     <main className="container" style={{ paddingTop: "16px", paddingBottom: "32px" }}>
       <div style={{ maxWidth: 640, margin: "0 auto" }}>
         <h1 className="page-title" style={{ margin: "0 0 4px", textTransform: "uppercase" }}>
-          {order.cancelled ? "Order Cancelled" : "Order Confirmed"}
+          {order.cancelled ? "Order Cancelled" : accepted ? "Order Confirmed" : "Order Placed"}
         </h1>
         {order.cancelled && (
           <p style={{ fontWeight: 700, margin: "0 0 12px", color: "var(--text-brown)" }}>
@@ -182,6 +216,34 @@ export default function OrderConfirmation() {
           <p style={{ color: "#289c52", fontWeight: 700, margin: "0 0 16px" }}>
             Thank you for ordering from Red Stone Pizza!
           </p>
+        )}
+        {waiting && (
+          <div className="oc-status oc-status--waiting" role="status">
+            <div className="oc-status__title">
+              <span className="oc-dots" aria-hidden="true"><i /><i /><i /></span>
+              Waiting for the store to confirm
+            </div>
+            <div className="oc-status__body">
+              {"This page will update as soon as the store accepts your order and sets your " +
+                (isDelivery ? "delivery time." : "pickup time.")}
+              {order.cardStatus === "held" && "\nYour card won't be charged until the store accepts your order."}
+              {slowConfirm && `\nThe store hasn't confirmed yet. If you don't hear back soon, please call us at ${PHONE}.`}
+            </div>
+          </div>
+        )}
+        {accepted && !order.cancelled && pickupTime && (
+          <div className="oc-status oc-status--confirmed" role="status">
+            <div className="oc-status__title">
+              {isDelivery ? `Estimated delivery: ${pickupTime}` : `Ready for pickup: ${pickupTime}`}
+            </div>
+            <div className="oc-status__body">
+              {timeMoved
+                ? "The store updated your time."
+                : isDelivery
+                ? "Delivery times are estimates and can change with traffic and weather."
+                : "The store has accepted your order."}
+            </div>
+          </div>
         )}
         <div style={{ marginBottom: 16, color: "var(--text-brown)" }}>
           <div style={{ fontFamily: "var(--font-display)", fontSize: "var(--fs-xl)", textTransform: "uppercase", color: "#8b1a1a" }}>
@@ -221,9 +283,9 @@ export default function OrderConfirmation() {
                 </div>
               </div>
             )}
-            {pickupTime && order.orderTiming !== "later" && (
+            {accepted && pickupTime && order.orderTiming !== "later" && (
               <div style={{ display: "flex", justifyContent: "space-between" }}>
-                <div style={{ color: "#666" }}>Estimated Ready Time:</div>
+                <div style={{ color: "#666" }}>{isDelivery ? "Estimated Delivery:" : "Ready Time:"}</div>
                 <div style={{ fontWeight: 700 }}>{pickupTime}</div>
               </div>
             )}
@@ -326,6 +388,48 @@ export default function OrderConfirmation() {
           </Link>
         </div>
       </div>
+      <style jsx>{`
+        .oc-status {
+          margin: 0 0 16px;
+          padding: 14px 16px;
+          border-radius: 0.1875rem;
+          border: 2px solid;
+        }
+        .oc-status--waiting { background: #fff8e6; border-color: #e0b44c; color: #5a3d00; }
+        .oc-status--confirmed { background: #eaf6ee; border-color: #289c52; color: #17532d; }
+        .oc-status__title {
+          display: flex;
+          align-items: center;
+          gap: 10px;
+          font-family: var(--font-display);
+          font-size: var(--fs-lg);
+          text-transform: uppercase;
+          line-height: 1.15;
+        }
+        .oc-status__body {
+          margin-top: 6px;
+          font-size: var(--fs-base);
+          font-weight: var(--w-medium);
+          white-space: pre-line;
+        }
+        .oc-dots { display: inline-flex; gap: 4px; flex: 0 0 auto; }
+        .oc-dots i {
+          width: 9px;
+          height: 9px;
+          border-radius: 50%;
+          background: currentColor;
+          animation: oc-dot 1.2s ease-in-out infinite;
+        }
+        .oc-dots i:nth-child(2) { animation-delay: 0.2s; }
+        .oc-dots i:nth-child(3) { animation-delay: 0.4s; }
+        @keyframes oc-dot {
+          0%, 80%, 100% { opacity: 0.25; transform: scale(0.8); }
+          40% { opacity: 1; transform: scale(1); }
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .oc-dots i { animation: none; opacity: 0.7; }
+        }
+      `}</style>
     </main>
   );
 }

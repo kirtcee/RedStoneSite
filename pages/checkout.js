@@ -462,8 +462,8 @@ export default function CheckoutPage() {
                 <>Your order will be delivered <strong>{scheduleText}</strong>.</>
               ) : (
                 <>
-                  Your order will arrive about <strong>{READY_MINUTES.delivery} minutes</strong> after it
-                  is placed.
+                  Estimated delivery: about <strong>{READY_MINUTES.delivery} minutes</strong>. Your exact
+                  time is confirmed when the store accepts your order.
                 </>
               )}
             </>
@@ -475,8 +475,8 @@ export default function CheckoutPage() {
                 <>Your order will be ready <strong>{scheduleText}</strong>.</>
               ) : (
                 <>
-                  Your order will be ready <strong>{READY_MINUTES.carryout} minutes</strong> after it is
-                  placed.
+                  Estimated ready time: about <strong>{READY_MINUTES.carryout} minutes</strong>. Your exact
+                  time is confirmed when the store accepts your order.
                 </>
               )}
             </>

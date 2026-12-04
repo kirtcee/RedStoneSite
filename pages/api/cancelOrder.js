@@ -3,7 +3,8 @@
 // Kitchen "Cancel Order" (components/KitchenCancelOrder.js). Staff only:
 // the request carries the kitchen account's Firebase sign-in token, checked
 // here. Then:
-//   1. card orders paid online are refunded in full through Stripe
+//   1. card orders paid online are refunded in full through Stripe, or,
+//      if the card is only held (not accepted yet), the hold is released
 //   2. the order is marked cancelled (and completed, so it leaves the board)
 //   3. the customer gets an email saying so (and about the refund)
 // Safe to repeat: a second cancel of the same order changes nothing, and
@@ -20,7 +21,7 @@ import { CANCEL_REASONS } from "../../utils/cancelReasons";
 
 const reject = (res, status, reason) => res.status(status).json({ ok: false, reason });
 
-function cancelEmail(order, id, refund) {
+function cancelEmail(order, id, refund, released) {
   const ref = orderRef(id);
   const first = order.contact?.firstName || "";
   const asked = order.cancelReason === "customer";
@@ -28,7 +29,9 @@ function cancelEmail(order, id, refund) {
   const lead = asked
     ? `As you asked, we've cancelled order #${ref}.`
     : `We're sorry${first ? `, ${first}` : ""}. We had to cancel order #${ref}.`;
-  const money = refund
+  const money = released
+    ? "The amount held on your card has been released, and you haven't been charged. Depending on your bank, the hold can take a few days to disappear from your statement."
+    : refund
     ? `We've refunded ${formatMoney(refund.amount)} to the card you paid with. It usually shows up within 5 to 10 business days, depending on your bank.`
     : "You haven't been charged for this order.";
   const help = `Questions? Call us at ${STORE_PHONE} and mention order #${ref}.`;
@@ -68,9 +71,21 @@ async function handle(req, res) {
   const order = snap.data();
   if (order.cancelled) return res.status(200).json({ ok: true, already: true, refunded: !!order.refundId });
 
-  // 1. refund a card order (full amount)
+  // 1. card held but not taken yet (not accepted): release the hold, no charge
   let refund = null;
-  if (order.paid && order.paymentMethod === "card" && order.paymentIntentId) {
+  let released = false;
+  if (order.cardStatus === "held" && order.paymentIntentId) {
+    try {
+      const stripe = await getStripe();
+      await stripe.paymentIntents.cancel(order.paymentIntentId, { cancellation_reason: "requested_by_customer" }, { idempotencyKey: `cancel-${orderId}` });
+      released = true;
+    } catch (e) {
+      console.error("cancelOrder: releasing the hold failed", orderId, e?.message);
+      return reject(res, 502, `release_failed: ${String(e?.message || e).slice(0, 120)}`);
+    }
+  }
+  // 1b. a card order already charged: refund the full amount
+  else if (order.paid && order.paymentMethod === "card" && order.paymentIntentId) {
     try {
       const stripe = await getStripe();
       refund = await stripe.refunds.create(
@@ -89,16 +104,17 @@ async function handle(req, res) {
     cancelReason: reason,
     cancelledAt: FieldValue.serverTimestamp(),
     completed: true,
+    ...(released ? { cardStatus: "released" } : {}),
     ...(refund ? { refundId: refund.id, refundStatus: refund.status, refundCents: refund.amount } : {}),
   });
 
   // 3. tell the customer (never blocks the cancel)
   let email = "no_email";
   if (order.contact?.email) {
-    const { subject, html, text } = cancelEmail({ ...order, cancelReason: reason }, orderId, refund);
+    const { subject, html, text } = cancelEmail({ ...order, cancelReason: reason }, orderId, refund, released);
     email = (await sendEmail({ to: order.contact.email, subject, html, text, idempotencyKey: `cancel-${orderId}` })).status;
   }
-  return res.status(200).json({ ok: true, refunded: !!refund, refundCents: refund?.amount || 0, email });
+  return res.status(200).json({ ok: true, refunded: !!refund, released, refundCents: refund?.amount || 0, email });
 }
 
 export default async function handler(req, res) {
