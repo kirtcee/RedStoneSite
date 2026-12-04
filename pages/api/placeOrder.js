@@ -18,6 +18,7 @@ import { getWaitTimes } from "../../utils/waitTimesServer";
 import { getOrderingStatus } from "../../utils/orderingStatusServer";
 import { getSoldOut } from "../../utils/availabilityServer";
 import { emailOrderAndRecord } from "../../utils/orderEmail";
+import { MAX_OPEN_PAY_LATER } from "../../utils/orderRules";
 
 function reject(res, status, reason) {
   res.status(status).json({ ok: false, reason });
@@ -54,6 +55,19 @@ async function handle(req, res) {
     return reject(res, 500, `order_check_failed: ${String(e?.message || e).slice(0, 100)}`);
   }
   if (!built.ok) return reject(res, built.status, built.reason);
+
+  // Prank protection: at most MAX_OPEN_PAY_LATER unfinished pay-in-person
+  // orders per phone number (utils/orderRules.js)
+  try {
+    const same = await adminDb.collection("orders").where("contact.phone", "==", built.order.contact.phone).limit(25).get();
+    const open = same.docs.filter((d) => {
+      const o = d.data();
+      return !o.completed && !o.cancelled && o.paymentMethod === "store";
+    }).length;
+    if (open >= MAX_OPEN_PAY_LATER) return reject(res, 400, "too_many_open_orders");
+  } catch (e) {
+    console.warn("placeOrder: open-order check failed, allowing the order", e?.message);
+  }
 
   try {
     const ref = await adminDb.collection("orders").add({

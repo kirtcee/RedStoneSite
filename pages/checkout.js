@@ -17,7 +17,7 @@ import { findDealById } from "../utils/dealCatalog";
 import { saveOrder, startCardPayment, finalizeCardPayment, friendlyOrderError } from "../utils/saveOrder";
 import StripeCardPayment from "../components/StripeCardPayment";
 import SchedulePickerOverlay from "../components/SchedulePickerOverlay";
-import { DELIVERY_MINIMUM_CENTS, TIP_PERCENTS, tipAllowed, tipCentsFor } from "../utils/orderRules";
+import { DELIVERY_MINIMUM_CENTS, TIP_PERCENTS, tipAllowed, tipCentsFor, payLaterAllowed, PAY_LATER_MAX_CENTS } from "../utils/orderRules";
 import useWaitTimes from "../hooks/useWaitTimes";
 import { track } from "../utils/analytics";
 import {
@@ -309,6 +309,12 @@ export default function CheckoutPage() {
   const grandTotal = totals.total + tipCents;
   // ---- Pay at Door: cash or card ----
   const doorPayOn = isDelivery && form.payment === "store";
+  // Prank protection: orders over $70 can't be paid in person
+  const payLaterOk = payLaterAllowed(totals.total);
+  useEffect(() => {
+    if (!payLaterOk && form.payment === "store") update("payment", "card");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [payLaterOk]);
 
   const handlePlaceOrder = async () => {
     if (placing) return;
@@ -578,6 +584,11 @@ export default function CheckoutPage() {
                 <p className="co-reqnote">
                   <span className="co-req">*</span>Indicates required field.
                 </p>
+                {/* deters fake / prank orders */}
+                <p className="co-warn">
+                  Please make sure your name and phone number are correct. Orders with false or incorrect details
+                  will be cancelled and will not be made.
+                </p>
               </div>
             </section>
 
@@ -609,11 +620,12 @@ export default function CheckoutPage() {
                     { value: "store", label: payLaterLabel },
                     { value: "card", label: "Pay Now with Debit or Credit Card" },
                   ].map((o) => (
-                    <label key={o.value} className="co-radio">
+                    <label key={o.value} className={`co-radio${o.value === "store" && !payLaterOk ? " is-off" : ""}`}>
                       <input
                         type="radio"
                         name="payment"
                         value={o.value}
+                        disabled={o.value === "store" && !payLaterOk}
                         checked={form.payment === o.value}
                         onChange={() => {
                           update("payment", o.value);
@@ -623,6 +635,11 @@ export default function CheckoutPage() {
                       <span>{o.label}</span>
                     </label>
                   ))}
+                  {!payLaterOk && (
+                    <p className="co-hint co-hint--note">
+                      <strong>Note:</strong> Orders over {formatMoney(PAY_LATER_MAX_CENTS)} must be paid online.
+                    </p>
+                  )}
                   {form.payment === "store" && !isDelivery && (
                     <p className="co-hint co-hint--note">
                       <strong>Note:</strong> At the store you can pay with cash, credit card, debit card or gift card.
@@ -1086,6 +1103,16 @@ export default function CheckoutPage() {
           font-size: var(--fs-min);
           line-height: 1.35;
           color: var(--text-brown);
+        }
+        .co-wrap :global(.co-warn) {
+          margin: 10px 0 0;
+          font-size: var(--fs-min);
+          font-weight: var(--w-semibold);
+          line-height: 1.35;
+          color: #000;
+        }
+        .co-wrap :global(.co-radio.is-off) {
+          opacity: 0.45;
         }
         .co-wrap :global(.co-hint--note) {
           margin: 8px 0 0;

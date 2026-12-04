@@ -15,7 +15,7 @@ import { findDealById } from "./dealCatalog";
 import { adminAuth } from "./firebaseAdmin";
 import { Timestamp } from "firebase-admin/firestore";
 
-import { TAX_RATE, DELIVERY_FEE_CENTS, DELIVERY_MINIMUM_CENTS, taxOn, tipAllowed, MAX_TIP_CENTS, DOOR_METHODS, MAX_CASH_GIVEN_CENTS, cleanNote, NOTE_MAX, ORDER_NOTE_MAX } from "./orderRules";
+import { TAX_RATE, DELIVERY_FEE_CENTS, DELIVERY_MINIMUM_CENTS, taxOn, tipAllowed, MAX_TIP_CENTS, DOOR_METHODS, MAX_CASH_GIVEN_CENTS, cleanNote, NOTE_MAX, ORDER_NOTE_MAX, payLaterAllowed } from "./orderRules";
 import { MIN_WAIT, clampWait, waitKey } from "./waitTimes";
 import { torontoToDate, canOrderNow, scheduleProblem, isPausedNow } from "./storeHours";
 export { TAX_RATE, DELIVERY_FEE_CENTS };
@@ -226,6 +226,9 @@ export function buildOrder(body, { uid, paymentMethod, deliveryQuote = null, wai
     tipCents = rawTip;
   }
   const totalCents = subtotalCents + deliveryCents + taxCents + tipCents;
+
+  // Prank protection: orders over $70 must be paid online (utils/orderRules.js)
+  if (paymentMethod === "store" && !payLaterAllowed(totalCents)) return fail(400, "pay_later_limit");
 
   // Pay at Door: cash or card, and what cash they're paying with.
   let doorPayment = null;

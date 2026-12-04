@@ -8,16 +8,10 @@ branch; merging it into `main` is what puts it on the live site.
 ---------------------------------------------------------------------------
 
 ### Decisions
-- [ ] **Prank protection: pick which to build** (card orders are already
-      safe; these are for Pay at Store / Pay at Door). Claude builds them.
-      - Flag risky orders on the kitchen screen ("First order from this
-        number", "Call to confirm" on first-timers or orders over ~$60)
-      - "Block this number" button (kitchen + Past Orders); the server then
-        refuses pay-later orders from it
-      - Pay-later limits: over ~$75 must pay by card; max 2 open pay-later
-        orders per phone; first-time delivery customers pay by card
-      - Bot protection (invisible reCAPTCHA / Firebase App Check)
-      - Text-message code for pay-later orders (strongest, a little friction)
+- [x] **Prank protection (launch)**: orders over $70 must be paid online;
+      max 2 unfinished pay-in-person orders per phone number; warning line
+      under the checkout details. Kept for later if pranks increase: bot
+      protection (invisible reCAPTCHA / App Check) and a text-message code.
 - [x] **Privacy Policy and Terms**: reviewed, approved.
 
 ### Small code fixes (Claude)

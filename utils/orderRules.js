@@ -89,3 +89,9 @@ export function cleanNote(text, max = NOTE_MAX) {
     .trim()
     .slice(0, max);
 }
+
+// ---- Prank protection for orders paid in person (Pay at Store / Pay at
+// Door). Card orders are charged up front, so they're not limited.
+export const PAY_LATER_MAX_CENTS = 7000; // orders over $70.00 must be paid online
+export const MAX_OPEN_PAY_LATER = 2; // unfinished pay-in-person orders per phone number
+export const payLaterAllowed = (totalCents) => (Number(totalCents) || 0) <= PAY_LATER_MAX_CENTS;
