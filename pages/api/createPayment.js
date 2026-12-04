@@ -5,6 +5,7 @@
 // and creates a Stripe PaymentIntent for that exact amount. Returns the
 // PaymentIntent's client secret so the browser can confirm the card
 // payment with Stripe, plus the order id.
+import { checkRecaptcha } from "../../utils/recaptchaServer";
 import { emailConfigured } from "../../utils/orderEmail";
 import { adminDb, adminSetupProblem } from "../../utils/firebaseAdmin";
 import { FieldValue } from "firebase-admin/firestore";
@@ -24,6 +25,9 @@ async function handle(req, res) {
   const setupProblem = adminSetupProblem();
   if (setupProblem) return reject(res, 500, setupProblem);
   if (isRateLimited(req, "payment")) return reject(res, 429, "too_many_requests");
+  // invisible bot check (utils/recaptchaServer.js); off until its key is set
+  const bot = await checkRecaptcha(req.body?.recaptchaToken);
+  if (!bot.ok) return reject(res, 400, bot.reason);
 
   const body = req.body || {};
   const auth = await verifyUser(body.idToken);

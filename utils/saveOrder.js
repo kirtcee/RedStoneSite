@@ -78,8 +78,10 @@ export function friendlyOrderError(code, { card = false } = {}) {
   else if (c === "delivery_quote_failed")
     msg = "We couldn't work out the delivery fee for this address. Please check the address, or call us at 905-385-9888.";
   else if (c === "delivery_minimum") msg = "Delivery orders need at least $20.00 of food and drinks. Please add more items or switch to carryout.";
+  else if (c === "bot_check_failed" || c === "bot_check_missing")
+    msg = "We couldn't verify your order. Please refresh the page and try again, or call us at 905-385-9888.";
   else if (c === "pay_later_limit")
-    msg = "Orders over $70.00 must be paid online. Please choose Pay Now with Debit or Credit Card.";
+    msg = "Orders over $70.00 must be paid online. Please choose Pay Now with Debit or Credit Card, or call the store at 905-385-9888 to place your order.";
   else if (c === "too_many_open_orders")
     msg = "There are already orders waiting to be paid in person for this phone number. Please pay online, or call us at 905-385-9888.";
   else if (c === "item_sold_out")

@@ -1919,3 +1919,9 @@ button {
   text-transform: uppercase;
   color: #000;
 }
+
+/* reCAPTCHA's floating badge is replaced by the notice under the checkout
+   button (Google allows this when that notice is shown). */
+.grecaptcha-badge {
+  visibility: hidden;
+}

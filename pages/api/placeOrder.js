@@ -10,6 +10,7 @@
 // client writes to /orders are denied outright.
 //
 // Card payments (Pay Now) don't come through here: see createPayment.js.
+import { checkRecaptcha } from "../../utils/recaptchaServer";
 import { adminDb, adminSetupProblem } from "../../utils/firebaseAdmin";
 import { FieldValue } from "firebase-admin/firestore";
 import { buildOrder, isRateLimited, verifyUser } from "../../utils/orderBuilder";
@@ -29,6 +30,9 @@ async function handle(req, res) {
   const setupProblem = adminSetupProblem();
   if (setupProblem) return reject(res, 500, setupProblem);
   if (isRateLimited(req, "order")) return reject(res, 429, "too_many_requests");
+  // invisible bot check (utils/recaptchaServer.js); off until its key is set
+  const bot = await checkRecaptcha(req.body?.recaptchaToken);
+  if (!bot.ok) return reject(res, 400, bot.reason);
 
   const body = req.body || {};
   const auth = await verifyUser(body.idToken);

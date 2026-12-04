@@ -40,7 +40,7 @@ const sections = [
   {
     heading: "4. Disclosure of Information",
     body: [
-      "We may disclose personal information to third-party service providers that perform services on our behalf, including payment processing, hosting, data storage, mapping, analytics and related technical services. Such service providers are permitted to use personal information only as necessary to provide services to us.",
+      "We may disclose personal information to third-party service providers that perform services on our behalf, including payment processing, hosting, data storage, mapping, analytics, security and fraud prevention, and related technical services. Such service providers are permitted to use personal information only as necessary to provide services to us.",
       "We may also disclose personal information: (a) where required or permitted by law, including in response to a lawful request by a public authority; (b) to protect the rights, property or safety of Red Stone Pizza, our customers or others; (c) in connection with a proposed or actual sale, merger or other transfer of all or part of our business; or (d) with your consent.",
     ],
   },

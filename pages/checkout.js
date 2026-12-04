@@ -20,6 +20,7 @@ import SchedulePickerOverlay from "../components/SchedulePickerOverlay";
 import { DELIVERY_MINIMUM_CENTS, TIP_PERCENTS, tipAllowed, tipCentsFor, payLaterAllowed, PAY_LATER_MAX_CENTS } from "../utils/orderRules";
 import useWaitTimes from "../hooks/useWaitTimes";
 import { track } from "../utils/analytics";
+import { loadRecaptcha, recaptchaToken, RECAPTCHA_SITE_KEY } from "../utils/recaptcha";
 import {
   canOrderNow,
   nextOpening,
@@ -216,6 +217,10 @@ export default function CheckoutPage() {
   // Store hours (utils/storeHours.js). Worked out after the page loads so
   // the server render and the browser agree.
   const ordering = useOrderingStatus(); // kitchen pause / closed days, live
+  // invisible bot check: load Google's script on this page only
+  useEffect(() => {
+    loadRecaptcha();
+  }, []);
   const [hoursCheck, setHoursCheck] = useState({ closedNow: false, badSchedule: false, opens: null, text: "" });
   useEffect(() => {
     const check = () =>
@@ -385,7 +390,7 @@ export default function CheckoutPage() {
     // ---- Pay Now: card through Stripe ----
     if (form.payment === "card") {
       const result = await cardRef.current?.pay({
-        createPayment: () => startCardPayment(orderData),
+        createPayment: async () => startCardPayment({ ...orderData, recaptchaToken: await recaptchaToken() }),
         billing: {
           name: orderData.contact.name,
           email: orderData.contact.email || undefined,
@@ -422,7 +427,7 @@ export default function CheckoutPage() {
     }
 
     // ---- Pay at Store / Pay at Door ----
-    const id = await saveOrder(orderData);
+    const id = await saveOrder({ ...orderData, recaptchaToken: await recaptchaToken() });
     setPlacing(false);
     if (!id) {
       // The short code in brackets tells us which step failed.
@@ -585,10 +590,7 @@ export default function CheckoutPage() {
                   <span className="co-req">*</span>Indicates required field.
                 </p>
                 {/* deters fake / prank orders */}
-                <p className="co-warn">
-                  Please make sure your name and phone number are correct. Orders with false or incorrect details
-                  will be cancelled and will not be made.
-                </p>
+                <p className="co-warn">Incorrect details will result in the order being cancelled.</p>
               </div>
             </section>
 
@@ -637,7 +639,8 @@ export default function CheckoutPage() {
                   ))}
                   {!payLaterOk && (
                     <p className="co-hint co-hint--note">
-                      <strong>Note:</strong> Orders over {formatMoney(PAY_LATER_MAX_CENTS)} must be paid online.
+                      <strong>Note:</strong> Orders over {formatMoney(PAY_LATER_MAX_CENTS)} must be paid online, or call the
+                      store at 905-385-9888 to place your order.
                     </p>
                   )}
                   {form.payment === "store" && !isDelivery && (
@@ -805,6 +808,13 @@ export default function CheckoutPage() {
               By placing your order you agree to our <Link href="/terms">Terms of Ordering</Link> and{" "}
               <Link href="/privacy">Privacy Policy</Link>.
             </p>
+            {RECAPTCHA_SITE_KEY && (
+              <p className="co-legal">
+                This site is protected by reCAPTCHA and the Google{" "}
+                <a href="https://policies.google.com/privacy" target="_blank" rel="noreferrer">Privacy Policy</a> and{" "}
+                <a href="https://policies.google.com/terms" target="_blank" rel="noreferrer">Terms of Service</a> apply.
+              </p>
+            )}
           </>
         )}
       </div>
@@ -1107,9 +1117,8 @@ export default function CheckoutPage() {
         .co-wrap :global(.co-warn) {
           margin: 10px 0 0;
           font-size: var(--fs-min);
-          font-weight: var(--w-semibold);
           line-height: 1.35;
-          color: #000;
+          color: var(--text-brown); /* same as the notes around it */
         }
         .co-wrap :global(.co-radio.is-off) {
           opacity: 0.45;

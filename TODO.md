@@ -10,14 +10,19 @@ branch; merging it into `main` is what puts it on the live site.
 ### Decisions
 - [x] **Prank protection (launch)**: orders over $70 must be paid online;
       max 2 unfinished pay-in-person orders per phone number; warning line
-      under the checkout details. Kept for later if pranks increase: bot
-      protection (invisible reCAPTCHA / App Check) and a text-message code.
+      under the checkout details. Bot protection (invisible reCAPTCHA) built, needs its keys (below).
+      Kept for later if pranks increase: a text-message code.
 - [x] **Privacy Policy and Terms**: reviewed, approved.
 
 ### Small code fixes (Claude)
 - [x] Desktop home page DELIVERY / CARRYOUT buttons: styles fixed.
 
 ### Owner settings
+- [ ] **reCAPTCHA keys** (invisible bot check, code done): google.com/recaptcha/admin
+      → create → **Score based (v3)** → domains `redstonepizza.net`,
+      `vercel.app`, `localhost`. In Vercel (Production + Preview) and
+      `.env.local`: `NEXT_PUBLIC_RECAPTCHA_SITE_KEY` (site key) and
+      `RECAPTCHA_SECRET_KEY` (secret key, Sensitive). Redeploy, place a test order.
 - [x] **Publish the Firestore rules** (done): copy all of `firestore.rules` into
       Firebase Console → Firestore Database → Rules → Publish (needed for the
       kitchen's wait times, pause/closed days and sold-out buttons).
