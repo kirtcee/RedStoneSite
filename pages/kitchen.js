@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import KitchenOrderingControl from "../components/KitchenOrderingControl";
 import { useRouter } from "next/router";
 import { db, auth } from "../utils/firebaseConfig";
-import { onAuthStateChanged, signOut } from "firebase/auth";
+import { onAuthStateChanged } from "firebase/auth";
 import {
   collection,
   onSnapshot,
@@ -21,6 +21,7 @@ import KitchenNewOrderPopup from "../components/KitchenNewOrderPopup";
 import KitchenSheet from "../components/KitchenSheet";
 import KitchenOrderCard from "../components/KitchenOrderCard";
 import KitchenOrderDetail from "../components/KitchenOrderDetail";
+import KitchenSettings from "../components/KitchenSettings";
 import { loadRing, startRing } from "../utils/kitchenSounds";
 import { formatScheduleText, orderRef } from "../utils/orderText";
 import { paymentLineFor } from "../utils/orderRules";
@@ -138,6 +139,31 @@ export default function KitchenDashboard() {
       });
     }
   };
+  const loadPrinter = async () => {
+    try {
+      setPrinterInfo(await staffPost("/api/printer", { action: "status" }));
+    } catch {}
+  };
+  useEffect(() => {
+    if (!isStaff) return undefined;
+    loadPrinter();
+    const id = setInterval(loadPrinter, 60000);
+    return () => clearInterval(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isStaff]);
+  const printOrder = async (order) => {
+    if (!printerInfo?.printer?.everSeen) {
+      setPrintingOrder(order); // no Star printer yet: the tablet's print screen
+      return;
+    }
+    try {
+      await staffPost("/api/printer", { action: "print", orderId: order.id });
+      setToast(printerInfo.printer.online ? "Sent to the printer." : "Sent. It prints when the printer is back online.");
+    } catch (err) {
+      alert(`Couldn't send it to the printer.\n${err.message}`);
+    }
+  };
+
   // TEMPORARY test button (pages/api/testOrder.js). Remove before launch.
   const [testBusy, setTestBusy] = useState(false);
   const placeTestOrder = async () => {
@@ -182,6 +208,18 @@ export default function KitchenDashboard() {
   // this one order via the .print-receipt/@media print rules).
   const [printingOrder, setPrintingOrder] = useState(null);
   const [showPast, setShowPast] = useState(false);
+  const [showSettings, setShowSettings] = useState(false);
+
+  // Star printer (kitchen Settings > Printer, pages/api/printer.js).
+  // Checked every minute for the "printer offline" strip; Print buttons send
+  // the ticket to it, or use the tablet's own print screen if it was never set up.
+  const [printerInfo, setPrinterInfo] = useState(null);
+  const [toast, setToast] = useState(null);
+  useEffect(() => {
+    if (!toast) return undefined;
+    const t = setTimeout(() => setToast(null), 3000);
+    return () => clearTimeout(t);
+  }, [toast]);
   const [showMenu, setShowMenu] = useState(false); // ☰ menu
   const [showWait, setShowWait] = useState(false); // wait-times pop-up
 
@@ -422,7 +460,7 @@ export default function KitchenDashboard() {
       onAccept={acceptOrder}
       onComplete={startComplete}
       onReady={markReady}
-      onPrint={setPrintingOrder}
+      onPrint={printOrder}
     />
   );
 
@@ -480,8 +518,8 @@ export default function KitchenDashboard() {
             <button type="button" onClick={() => { setShowMenu(false); window.open("/stats", "_blank"); }}>
               Stats
             </button>
-            <button type="button" onClick={() => signOut(auth).then(() => router.push("/kitchen-login"))}>
-              Log Out
+            <button type="button" onClick={() => { setShowMenu(false); setShowSettings(true); }}>
+              Settings
             </button>
             <button type="button" className="kh-drawer__close" onClick={() => setShowMenu(false)}>
               Close
@@ -557,6 +595,30 @@ export default function KitchenDashboard() {
           soundOff={!alertsEnabled}
           onEnableSound={enableAlerts}
         />
+        {printerInfo?.printer?.everSeen && (!printerInfo.printer.online || printerInfo.printer.problem) && (
+          <div className="printer-strip" role="alert">
+            <span>
+              🖨️{" "}
+              {printerInfo.printer.online
+                ? `Printer needs attention: ${printerInfo.printer.problem}`
+                : "Printer is offline. Check it's on, has paper, and its cable is plugged in."}
+            </span>
+            <button type="button" onClick={() => setShowSettings(true)}>
+              Printer Settings
+            </button>
+          </div>
+        )}
+        <KitchenSettings
+          open={showSettings}
+          onClose={() => {
+            setShowSettings(false);
+            loadPrinter();
+          }}
+          alertsEnabled={alertsEnabled}
+          onEnableSound={enableAlerts}
+          audioCtxRef={audioCtxRef}
+          onPrinterChange={setPrinterInfo}
+        />
         <KitchenHealth
           ordersError={ordersError}
           fromCacheSince={fromCacheSince}
@@ -591,7 +653,7 @@ export default function KitchenDashboard() {
               onAccept={acceptOrder}
               onComplete={startComplete}
               onReady={markReady}
-              onPrint={setPrintingOrder}
+              onPrint={printOrder}
             />
           );
         })()}
@@ -601,8 +663,16 @@ export default function KitchenDashboard() {
         open={showPast}
         onClose={() => setShowPast(false)}
         describeItem={describeItem}
-        onPrint={(o) => setPrintingOrder(o)}
+        onPrint={printOrder}
       />
+
+      {toast && (
+        <div className="undo-stack">
+          <div className="undo-bar">
+            <span>{toast}</span>
+          </div>
+        </div>
+      )}
 
       {/* "Undo" for Mark Completed (it only saves after UNDO_MS) */}
       {Object.keys(completing).length > 0 && (
@@ -722,6 +792,29 @@ export default function KitchenDashboard() {
         .wait-panel__pending { color: #8a5a00; font-weight: 600; }
 
         /* ---- undo ---- */
+        .printer-strip {
+          display: flex;
+          align-items: center;
+          gap: 10px;
+          margin: 0 0 6px;
+          padding: 8px 12px;
+          border-radius: 18px;
+          background: rgba(255, 226, 140, 0.9);
+          color: #4a3200;
+          font-size: 16px;
+          font-weight: 700;
+        }
+        .printer-strip span { flex: 1; }
+        .printer-strip button {
+          padding: 6px 14px;
+          border: 0;
+          border-radius: 999px;
+          background: #111;
+          color: #fff;
+          font: inherit;
+          font-size: 15px;
+          cursor: pointer;
+        }
         .undo-stack {
           position: fixed;
           left: 50%;

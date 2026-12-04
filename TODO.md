@@ -41,8 +41,13 @@ branch; merging it into `main` is what puts it on the live site.
       DoorDash / Skip can print to it too.
 - [ ] UPS battery backup (skipped for now; moved to Later).
 - [x] Portable card machine: already have one.
-- [ ] Once the printer is here: Claude adds automatic printing of website
-      orders (Star CloudPRNT), e.g. delivery orders only.
+- [x] Automatic printing built (Star CloudPRNT): tickets print on Accept.
+- [ ] **Set up the Star printer**: kitchen ☰ > Settings > Printer setup (one
+      time). Open the kitchen on the address that stays the same (the
+      `mac-handoff` branch link in Vercel, not a one-off deploy link), copy the
+      Server URL into the printer's CloudPRNT settings, polling 5 seconds,
+      then Test Print. Pick copies (e.g. 2 for deliveries) and which orders
+      print.
 
 ### Testing (on the preview link)
 - [ ] **Full test of every kind of order**: carryout and delivery; Pay Now,
@@ -89,16 +94,20 @@ Domains → DNS, find the email records (MX / TXT) — **never touch those**.
 6. [ ] **Domain everywhere else**: Google Maps browser key website list
        (`https://redstonepizza.net/*`, `https://www.redstonepizza.net/*`);
        Firebase → Authentication → Settings → Authorized domains.
-7. [ ] **Real order with your own card**, check it reaches the kitchen,
+7. [ ] **Printer address**: open the kitchen on redstonepizza.net, ☰ >
+       Settings > Printer setup, and put that new Server URL into the
+       printer (it still points at the preview link). Test Print.
+8. [ ] **Real order with your own card**, check it reaches the kitchen,
        printer and email, then cancel/refund it from the kitchen screen.
-8. [ ] **Delete test orders** from before launch (Claude can help).
-9. [ ] **UptimeRobot**: monitor https://redstonepizza.net every 5 minutes.
-10. [ ] **PostHog**: Settings → filter out internal/test users with hosts
+9. [ ] **Delete test orders** from before launch (Claude can help).
+10. [ ] **UptimeRobot**: monitor https://redstonepizza.net every 5 minutes.
+11. [ ] **PostHog**: Settings → filter out internal/test users with hosts
         containing `vercel.app`.
-11. [ ] **Google Business Profile**: add the order and menu links.
-12. [ ] **Vercel Deployment Protection**: decide whether to turn it back on
-        for preview links.
-13. [ ] Only then cancel the Squarespace **website** plan (keep the domain
+12. [ ] **Google Business Profile**: add the order and menu links.
+13. [ ] **Vercel Deployment Protection**: decide whether to turn it back on
+        for preview links (the printer can't sign in, so only after the
+        printer points at redstonepizza.net).
+14. [ ] Only then cancel the Squarespace **website** plan (keep the domain
         and email).
 
 ---------------------------------------------------------------------------
@@ -122,6 +131,17 @@ Domains → DNS, find the email records (MX / TXT) — **never touch those**.
       Uber Eats and DoorDash browser order managers, Skip (if it has a
       browser version; else keep its tablet). Test each platform's browser
       version for reliable new-order sounds first. ~$500–$700.
+- [ ] **Phone orders with AI note-taking**: calls to 905-385-9888 go
+      through a phone service (Twilio or Telnyx; keep the number by moving it
+      or forwarding to it). Staff answer as normal; the call is turned into
+      live text (Deepgram / AssemblyAI) shown on the kitchen tablet; an AI
+      model fills in a draft order from it using the real menu and prices
+      (same pricing as the website); a "Phone order" card appears, staff check
+      it and tap Confirm, then it runs and prints like any order. Needs: a
+      short "this call may be recorded" message at the start, a line in the
+      Privacy Policy, which phone company we use now. Rough cost a few cents
+      per call. Build in steps: live transcript, then the AI draft order.
+      Later option: AI answers calls by itself.
 - [ ] Text messages ("your order is ready / out for delivery").
 - [ ] Customer accounts, order history, one-tap reorder.
 - [ ] Edit the menu, prices and deals without code.

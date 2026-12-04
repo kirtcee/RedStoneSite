@@ -13,6 +13,7 @@ import { getWaitTimes } from "../../utils/waitTimesServer";
 import { acceptReadyMs, cleanAdjust } from "../../utils/orderTiming";
 import { captureCardOrder } from "../../utils/stripeServer";
 import { emailOrderAndRecord } from "../../utils/orderEmail";
+import { autoPrintOnAccept } from "../../utils/printerServer";
 
 const reject = (res, status, reason) => res.status(status).json({ ok: false, reason });
 
@@ -48,6 +49,8 @@ async function handle(req, res) {
 
   // confirmation + receipt email with the confirmed time (never blocks Accept)
   const fresh = { ...order, ...patch, pickupTime: Timestamp.fromMillis(readyMs) };
+  // kitchen ticket on the Star printer (kitchen Settings > Printer), then the email
+  await autoPrintOnAccept(fresh, orderId);
   await emailOrderAndRecord(ref, fresh, orderId, FieldValue);
   return res.status(200).json({ ok: true, readyMs });
 }
