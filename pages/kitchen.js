@@ -29,6 +29,17 @@ const UNDO_MS = 8000; // how long "Undo" shows after Mark Completed
 const LATER_AFTER_MS = 30 * 60000; // scheduled orders due further out than this go in "Later"
 const RING_EVERY_MS = 5000; // repeat chime while an order hasn't been accepted
 
+// 45 -> "45 min", 75 -> "1 hr 15 min", 120 -> "2 hr", 1500 -> "1 day 1 hr"
+const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+function minutesText(total) {
+  const m = Math.max(0, Math.round(total));
+  if (m < 60) return `${m} min`;
+  const days = Math.floor(m / 1440);
+  const hrs = Math.floor((m % 1440) / 60);
+  const mins = m % 60;
+  if (days) return hrs ? `${plural(days, "day")} ${hrs} hr` : plural(days, "day");
+  return mins ? `${hrs} hr ${mins} min` : `${hrs} hr`;
+}
 const toMs = (ts) => (ts?.toDate ? ts.toDate().getTime() : null);
 
 function describeItem(item) {
@@ -375,7 +386,7 @@ export default function KitchenDashboard() {
             const placedMin = toMs(order.createdAt) ? Math.max(0, Math.round((now - toMs(order.createdAt)) / 60000)) : null;
             const timerState = leftMin < 0 ? "late" : leftMin <= 5 ? "soon" : "ok";
             const timerText =
-              leftMin < 0 ? `${-leftMin} min late` : leftMin === 0 ? "Due now" : `Due in ${leftMin} min`;
+              leftMin < 0 ? `${minutesText(-leftMin)} late` : leftMin === 0 ? "Due now" : `Due in ${minutesText(leftMin)}`;
             return (
             <article
               key={order.id}
@@ -394,7 +405,7 @@ export default function KitchenDashboard() {
                         -{TIME_STEP}
                       </button>
                       <div className="time-adjust__value">
-                        {word} in {mins} min
+                        {word} in {minutesText(mins)}
                         <span>at {clockFor(readyMs)}</span>
                       </div>
                       <button type="button" className="time-btn" onClick={() => nudgeBeforeAccept(order.id, TIME_STEP)}>
@@ -409,7 +420,7 @@ export default function KitchenDashboard() {
               })()}
               <div className={`order-timer order-timer--${timerState}`}>
                 <span className="order-timer__due">{timerText}</span>
-                {placedMin != null && <span className="order-timer__placed">Placed {placedMin} min ago</span>}
+                {placedMin != null && <span className="order-timer__placed">Placed {minutesText(placedMin)} ago</span>}
                 {accepted && (
                   <span className="order-timer__adjust">
                     <button type="button" className="time-btn time-btn--small" disabled={!!busy[order.id]} onClick={() => moveOrderTime(order.id, -TIME_STEP)}>
