@@ -234,10 +234,25 @@ export default function OrderConfirmation() {
         {accepted && !order.cancelled && pickupTime && (
           <div className="oc-status oc-status--confirmed" role="status">
             <div className="oc-status__title">
-              {isDelivery ? `Estimated delivery: ${pickupTime}` : `Pickup time: ${pickupTime}`}
+              {/* kitchen steps: ready (readyAt), then picked up / out for delivery (completed) */}
+              {isDelivery
+                ? order.completed
+                  ? "Out for delivery"
+                  : `Estimated delivery: ${pickupTime}`
+                : order.completed
+                ? "Picked up"
+                : order.readyAt
+                ? "Ready for pickup now"
+                : `Pickup time: ${pickupTime}`}
             </div>
             <div className="oc-status__body">
-              {timeMoved
+              {isDelivery && order.completed
+                ? `Your order is on its way. Estimated arrival: ${pickupTime}.`
+                : !isDelivery && order.completed
+                ? "Enjoy your meal!"
+                : !isDelivery && order.readyAt
+                ? "Your order is ready. Come on in!"
+                : timeMoved
                 ? "The store updated your time."
                 : isDelivery
                 ? "Delivery times are estimates and can change with traffic and weather."

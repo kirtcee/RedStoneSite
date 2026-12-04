@@ -3,10 +3,12 @@
 // One order on the kitchen board, in the tablet layout: a coloured header
 // (status, customer, ready time with -5 / +5), then the facts (carryout or
 // delivery, time, items, phone, address), the items with prices, the total,
-// and one big action button at the bottom (Accept order / Mark completed).
+// and one big action button at the bottom:
+//   Accept order -> Mark ready -> Mark picked up (or Out for delivery).
 //   green  = New (not accepted yet)
 //   blue   = In progress
 //   red    = Late
+//   burgundy = Ready, waiting for the customer or driver
 //   purple = Scheduled for later (accepted)
 import { formatMoney } from "./Pricing";
 import { kitchenItemLines } from "./KitchenItem";
@@ -66,8 +68,10 @@ export function orderView(order, { now, dueMs, isLater, waitTimes, adjust }) {
   const isDelivery = order.serviceMethod === "Delivery";
   const targetMs = accepted ? dueMs : acceptReadyMs(order, waitTimes, adjust || 0, now);
   const left = Math.round((targetMs - now) / 60000);
-  const late = accepted && left < 0;
-  const state = !accepted ? "new" : late ? "late" : isLater ? "later" : "progress";
+  const ready = accepted && !!order.readyAt;
+  const late = accepted && !ready && left < 0;
+  const state = !accepted ? "new" : ready ? "ready" : late ? "late" : isLater ? "later" : "progress";
+  const readyMin = ready && order.readyAt?.toDate ? Math.max(0, Math.round((now - order.readyAt.toDate().getTime()) / 60000)) : 0;
   const items = order.items || [];
   return {
     accepted,
@@ -75,11 +79,17 @@ export function orderView(order, { now, dueMs, isLater, waitTimes, adjust }) {
     targetMs,
     left,
     late,
+    ready,
+    // the big button at the bottom: what happens next
+    action: !accepted ? "accept" : ready ? "done" : "ready",
+    doneText: isDelivery ? "Out for delivery" : "Mark picked up",
     state,
-    stateText: { new: "New", progress: "In progress", late: "Late", later: "Scheduled" }[state],
-    timeLabel: late ? "Late by" : isLater ? (isDelivery ? "Deliver at" : "Pickup at") : isDelivery ? "Delivered in" : "Ready in",
-    timeValue: isLater && accepted ? clockFor(targetMs) : shortMinutes(Math.abs(left)),
-    clockTime: isLater && accepted,
+    stateText: { new: "New", progress: "In progress", late: "Late", later: "Scheduled", ready: "Ready" }[state],
+    timeLabel: ready
+      ? isDelivery ? "Waiting for driver" : "Waiting"
+      : late ? "Late by" : isLater ? (isDelivery ? "Deliver at" : "Pickup at") : isDelivery ? "Delivered in" : "Ready in",
+    timeValue: ready ? shortMinutes(readyMin) : isLater && accepted ? clockFor(targetMs) : shortMinutes(Math.abs(left)),
+    clockTime: !ready && isLater && accepted,
     placedMin: order.createdAt?.toDate ? Math.max(0, Math.round((now - order.createdAt.toDate().getTime()) / 60000)) : null,
     items,
     count: items.reduce((t, it) => t + (Number(it.qty) || 1), 0),
@@ -89,7 +99,7 @@ export function orderView(order, { now, dueMs, isLater, waitTimes, adjust }) {
   };
 }
 
-export const HEAD_COLORS = { new: "#0b7a3b", progress: "#1f3fd1", late: "#8b1538", later: "#5b2d8e" };
+export const HEAD_COLORS = { new: "#0b7a3b", progress: "#1f3fd1", late: "#d32f2f", later: "#5b2d8e", ready: "#7a1735" };
 export { Icon, Detail };
 
 export default function KitchenOrderCard({
@@ -107,10 +117,11 @@ export default function KitchenOrderCard({
   onMove,
   onAccept,
   onComplete,
+  onReady,
   onPrint,
 }) {
   const v = orderView(order, { now, dueMs, isLater, waitTimes, adjust });
-  const { accepted, isDelivery, targetMs, left, state, stateText, timeLabel, placedMin, items, count, addrText, extraPay } = v;
+  const { accepted, isDelivery, targetMs, state, stateText, timeLabel, placedMin, items, count, addrText, extraPay } = v;
   const nudge = (step) => (accepted ? onMove(order.id, step) : onNudge(order.id, step));
   // tapping the card (not one of its buttons) opens the full-screen view
   const open = (e) => {
@@ -128,11 +139,8 @@ export default function KitchenOrderCard({
         <div className="kc-head__row kc-head__main">
           <span className="kc-name">{order.contact?.name || "N/A"}</span>
           <span className="kc-time">
-            {isLater && accepted ? (
-              <span className="kc-time__value kc-time__value--clock">{clockFor(targetMs)}</span>
-            ) : (
-              <span className="kc-time__value">{shortMinutes(Math.abs(left))}</span>
-            )}
+            <span className={`kc-time__value${v.clockTime ? " kc-time__value--clock" : ""}`}>{v.timeValue}</span>
+            {!v.ready && (
             <span className="kc-steps">
               <button type="button" aria-label={`${TIME_STEP} minutes later`} disabled={busy} onClick={() => nudge(TIME_STEP)}>
                 ▲
@@ -141,6 +149,7 @@ export default function KitchenOrderCard({
                 ▼
               </button>
             </span>
+            )}
           </span>
         </div>
       </header>
@@ -235,14 +244,23 @@ export default function KitchenOrderCard({
           <button type="button" className="kc-tool" onClick={() => onPrint(order)}>
             Print
           </button>
+          {v.ready && (
+            <button type="button" className="kc-tool" onClick={() => onReady(order.id, false)}>
+              Not ready yet
+            </button>
+          )}
           <KitchenCancelOrder order={order} />
         </div>
       </div>
 
       <footer className="kc-foot">
-        {accepted ? (
-          <button type="button" className="kc-action" onClick={() => onComplete(order)}>
-            Mark completed
+        {v.action === "done" ? (
+          <button type="button" className="kc-action kc-action--done" onClick={() => onComplete(order)}>
+            {v.doneText}
+          </button>
+        ) : v.action === "ready" ? (
+          <button type="button" className="kc-action" onClick={() => onReady(order.id, true)}>
+            Mark ready
           </button>
         ) : (
           <button type="button" className="kc-action kc-action--accept" disabled={busy} onClick={() => onAccept(order.id)}>
@@ -267,8 +285,9 @@ export default function KitchenOrderCard({
           cursor: pointer;
         }
         .kc--progress { --head: #1f3fd1; }
-        .kc--late { --head: #8b1538; }
+        .kc--late { --head: #d32f2f; }
         .kc--later { --head: #5b2d8e; }
+        .kc--ready { --head: #7a1735; }
         .kc--flash { box-shadow: 0 0 0 4px #fff, 0 0 0 8px var(--head); }
         .kc-head {
           padding: 14px 18px 14px;
@@ -433,6 +452,7 @@ export default function KitchenOrderCard({
         }
         .kc-action:active { background: #d6d6d9; }
         .kc-action--accept { background: #0b7a3b; color: #fff; }
+        .kc-action--done { background: #7a1735; color: #fff; }
         .kc-action--accept:active { background: #096331; }
         .kc-action:disabled { opacity: 0.6; cursor: wait; }
       `}</style>

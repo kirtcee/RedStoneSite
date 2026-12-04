@@ -7,7 +7,8 @@
 //   left:   the items with prices, details and notes
 //   right:  time, item count, carryout or delivery, payment; the customer
 //           (tap to call), the address; Cancel Order
-//   bottom: Print, and the big Accept order / Mark completed button
+//   bottom: Print, and the big button: Accept order, then Mark ready, then
+//           Mark picked up / Out for delivery
 // It follows the live order, so after Accept it turns blue (In progress)
 // and stays open until X.
 import { formatMoney } from "./Pricing";
@@ -31,6 +32,7 @@ export default function KitchenOrderDetail({
   onMove,
   onAccept,
   onComplete,
+  onReady,
   onPrint,
 }) {
   if (!order) return null;
@@ -51,16 +53,20 @@ export default function KitchenOrderDetail({
           <div className="kd-who__name">{order.contact?.name || "N/A"}</div>
         </div>
         <div className="kd-time">
+          {!v.ready && (
           <button type="button" className="kd-round kd-round--text" disabled={busy} onClick={() => nudge(-TIME_STEP)}>
             -{TIME_STEP}
           </button>
+          )}
           <div className="kd-time__mid">
             <div className="kd-time__label">{v.timeLabel}</div>
             <div className="kd-time__value">{v.timeValue}</div>
           </div>
+          {!v.ready && (
           <button type="button" className="kd-round kd-round--text" disabled={busy} onClick={() => nudge(TIME_STEP)}>
             +{TIME_STEP}
           </button>
+          )}
         </div>
       </header>
 
@@ -168,17 +174,26 @@ export default function KitchenOrderDetail({
             <path d="M7 9V3h10v6M7 17H5a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2M7 14h10v7H7z" />
           </svg>
         </button>
+        {v.ready && (
+          <button type="button" className="kd-pill kd-pill--btn" onClick={() => onReady(order.id, false)}>
+            Not ready yet
+          </button>
+        )}
         <span className="kd-foot__space" />
-        {v.accepted ? (
+        {v.action === "done" ? (
           <button
             type="button"
-            className="kd-action"
+            className="kd-action kd-action--done"
             onClick={() => {
               onComplete(order);
               onClose();
             }}
           >
-            Mark completed
+            {v.doneText}
+          </button>
+        ) : v.action === "ready" ? (
+          <button type="button" className="kd-action" onClick={() => onReady(order.id, true)}>
+            Mark ready
           </button>
         ) : (
           <button type="button" className="kd-action kd-action--accept" disabled={busy} onClick={() => onAccept(order.id)}>
@@ -327,6 +342,8 @@ export default function KitchenOrderDetail({
           cursor: pointer;
         }
         .kd-action--accept { background: #0b7a3b; color: #fff; }
+        .kd-action--done { background: #7a1735; color: #fff; }
+        .kd-pill--btn { background: #fff; font: inherit; font-size: 18px; font-weight: 700; cursor: pointer; }
         .kd-action:disabled { opacity: 0.6; cursor: wait; }
         @media (max-width: 760px) {
           .kd-main { grid-template-columns: 1fr; overflow-y: auto; }

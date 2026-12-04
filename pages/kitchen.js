@@ -13,6 +13,7 @@ import {
   updateDoc,
   setDoc,
   serverTimestamp,
+  deleteField,
 } from "firebase/firestore";
 import { formatMoney } from "../components/Pricing";
 import KitchenItem from "../components/KitchenItem";
@@ -85,6 +86,15 @@ export default function KitchenDashboard() {
         return next;
       });
     }, UNDO_MS);
+  };
+  // Mark ready (the card turns burgundy) or back to not ready
+  const markReady = async (id, isReady) => {
+    try {
+      await updateDoc(doc(db, "orders", id), { readyAt: isReady ? serverTimestamp() : deleteField() });
+    } catch (err) {
+      console.error("Could not mark ready", err);
+      alert("Couldn't save. Check the connection and try again.");
+    }
   };
   const undoComplete = (id) => {
     clearTimeout(completeTimersRef.current[id]);
@@ -373,13 +383,17 @@ export default function KitchenDashboard() {
   // Board filters (tabs at the top)
   const [filter, setFilter] = useState("all");
   const newList = visible.filter((o) => !o.acceptedAt).sort((a, b) => (toMs(a.createdAt) || 0) - (toMs(b.createdAt) || 0));
-  const progressList = visible.filter((o) => o.acceptedAt && !isLater(o)).sort(byDue);
+  const progressList = visible.filter((o) => o.acceptedAt && !o.readyAt && !isLater(o)).sort(byDue);
+  const readyList = visible
+    .filter((o) => o.acceptedAt && o.readyAt)
+    .sort((a, b) => (toMs(a.readyAt) || 0) - (toMs(b.readyAt) || 0));
   const scheduledList = visible.filter((o) => o.orderTiming === "later").sort(byDue);
-  const laterAccepted = visible.filter((o) => o.acceptedAt && isLater(o)).sort(byDue);
+  const laterAccepted = visible.filter((o) => o.acceptedAt && !o.readyAt && isLater(o)).sort(byDue);
   const TABS = [
     ["all", "All", visible.length],
     ["new", "New", newList.length],
     ["progress", "In progress", progressList.length],
+    ["ready", "Ready", readyList.length],
     ["scheduled", "Scheduled", scheduledList.length],
   ];
   const shown =
@@ -387,9 +401,11 @@ export default function KitchenDashboard() {
       ? newList
       : filter === "progress"
       ? progressList
+      : filter === "ready"
+      ? readyList
       : filter === "scheduled"
       ? scheduledList
-      : [...newList, ...progressList, ...laterAccepted];
+      : [...newList, ...progressList, ...readyList, ...laterAccepted];
 
   const renderCard = (order) => (
     <KitchenOrderCard
@@ -408,6 +424,7 @@ export default function KitchenDashboard() {
       onMove={moveOrderTime}
       onAccept={acceptOrder}
       onComplete={startComplete}
+      onReady={markReady}
       onPrint={setPrintingOrder}
     />
   );
@@ -590,6 +607,7 @@ export default function KitchenDashboard() {
               onMove={moveOrderTime}
               onAccept={acceptOrder}
               onComplete={startComplete}
+              onReady={markReady}
               onPrint={setPrintingOrder}
             />
           );
@@ -608,7 +626,7 @@ export default function KitchenDashboard() {
         <div className="undo-stack">
           {Object.entries(completing).map(([id, c]) => (
             <div key={id} className="undo-bar">
-              <span>Order for {c.name} completed.</span>
+              <span>Order for {c.name} done.</span>
               <button type="button" onClick={() => undoComplete(id)}>
                 Undo
               </button>
