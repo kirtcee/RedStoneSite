@@ -16,6 +16,8 @@ import {
 } from "firebase/firestore";
 import { formatMoney } from "../components/Pricing";
 import KitchenItem from "../components/KitchenItem";
+import KitchenNewOrderPopup from "../components/KitchenNewOrderPopup";
+import { SOUNDS, DEFAULT_SOUND, savedSound, saveSound, playSound } from "../utils/kitchenSounds";
 import { clockText, formatScheduleText } from "../utils/orderText";
 import { paymentLineFor } from "../utils/orderRules";
 import { STAFF_EMAIL } from "../utils/kitchenAuth";
@@ -183,26 +185,25 @@ export default function KitchenDashboard() {
     }
   };
 
-  const playNewOrderChime = () => {
-    const ctx = audioCtxRef.current;
-    if (!ctx) return;
-    const now = ctx.currentTime;
-    [880, 1320].forEach((freq, i) => {
-      const start = now + i * 0.18;
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = "sine";
-      osc.frequency.value = freq;
-      gain.gain.setValueAtTime(0.0001, start);
-      gain.gain.exponentialRampToValueAtTime(0.3, start + 0.02);
-      gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.35);
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start(start);
-      osc.stop(start + 0.4);
-    });
+  // Which sound (utils/kitchenSounds.js), saved on this tablet.
+  const [soundKey, setSoundKey] = useState(DEFAULT_SOUND);
+  const soundRef = useRef(DEFAULT_SOUND);
+  const [showSounds, setShowSounds] = useState(false);
+  useEffect(() => {
+    const k = savedSound();
+    setSoundKey(k);
+    soundRef.current = k;
+  }, []);
+  const chooseSound = (key) => {
+    setSoundKey(key);
+    soundRef.current = key;
+    saveSound(key);
   };
-
+  const testSound = (key) => {
+    if (!audioCtxRef.current || !alertsEnabled) enableAlerts();
+    playSound(audioCtxRef.current, key);
+  };
+  const playNewOrderChime = () => playSound(audioCtxRef.current, soundRef.current);
   useEffect(() => {
     if (!printingOrder) return;
     const timer = setTimeout(() => window.print(), 50);
@@ -359,6 +360,18 @@ export default function KitchenDashboard() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [unacceptedCount, alertsEnabled]);
 
+  // Green NEW ORDER popup: the oldest order not accepted yet that staff
+  // haven't opened with VIEW ORDER. Stays until Accept (or VIEW ORDER).
+  const [viewedIds, setViewedIds] = useState(() => new Set());
+  const waitingOrders = orders
+    .filter((o) => !o.acceptedAt && !completing[o.id])
+    .sort((a, b) => (toMs(a.createdAt) || 0) - (toMs(b.createdAt) || 0));
+  const popupOrder = waitingOrders.find((o) => !viewedIds.has(o.id)) || null;
+  const viewOrder = (id) => {
+    setViewedIds((v) => new Set([...v, id]));
+    setTimeout(() => document.getElementById(`order-${id}`)?.scrollIntoView({ behavior: "smooth", block: "center" }), 50);
+  };
+
   // Due time = the order's pickup / delivery time.
   const dueMs = (o) => toMs(o.pickupTime) ?? (toMs(o.createdAt) || 0) + 20 * 60000;
   const visible = orders.filter((o) => !completing[o.id]);
@@ -379,6 +392,7 @@ export default function KitchenDashboard() {
             return (
             <article
               key={order.id}
+              id={`order-${order.id}`}
               className={`order-card ${scheduledLabel ? "order-card--scheduled" : ""} ${
                 newOrderIds.has(order.id) ? "order-card--new" : ""
               } ${accepted ? "" : "order-card--unaccepted"}`}
@@ -520,7 +534,9 @@ export default function KitchenDashboard() {
               {visible.length} order{visible.length === 1 ? "" : "s"} open
             </span>
             {alertsEnabled ? (
-              <span className="kitchen-alerts kitchen-alerts--on">🔔 Alerts On</span>
+              <button type="button" className="kitchen-alerts kitchen-alerts--on" onClick={() => setShowSounds((v) => !v)}>
+                🔔 Sound: {SOUNDS.find((x) => x.key === soundKey)?.name}
+              </button>
             ) : (
               <button className="kitchen-alerts kitchen-alerts--off" onClick={enableAlerts}>
                 🔔 Enable Order Alerts
@@ -610,6 +626,39 @@ export default function KitchenDashboard() {
             </div>
           )}
         </div>
+        {showSounds && (
+          <div className="sound-panel">
+            <div className="sound-panel__title">New order sound (saved on this tablet)</div>
+            {SOUNDS.map((snd) => (
+              <div key={snd.key} className={`sound-row${snd.key === soundKey ? " is-on" : ""}`}>
+                <button type="button" className="sound-row__pick" onClick={() => chooseSound(snd.key)}>
+                  {snd.key === soundKey ? "✓ " : ""}
+                  {snd.name}
+                </button>
+                <button type="button" className="sound-row__test" onClick={() => testSound(snd.key)}>
+                  ▶ Test
+                </button>
+              </div>
+            ))}
+            <div className="sound-panel__hint">Turn the tablet volume all the way up. The sound repeats every 5 seconds until the order is accepted.</div>
+            <button type="button" className="sound-panel__done" onClick={() => setShowSounds(false)}>
+              Done
+            </button>
+          </div>
+        )}
+        <KitchenNewOrderPopup
+          order={popupOrder}
+          moreCount={Math.max(0, waitingOrders.length - 1)}
+          waitTimes={waitTimes}
+          adjust={popupOrder ? adjusts[popupOrder.id] || 0 : 0}
+          now={now}
+          busy={popupOrder ? !!busy[popupOrder.id] : false}
+          onNudge={nudgeBeforeAccept}
+          onAccept={acceptOrder}
+          onView={viewOrder}
+          soundOff={!alertsEnabled}
+          onEnableSound={enableAlerts}
+        />
         <KitchenHealth
           ordersError={ordersError}
           fromCacheSince={fromCacheSince}
@@ -934,6 +983,33 @@ export default function KitchenDashboard() {
         .kitchen-logout:hover {
           background: rgba(255, 255, 255, 0.25);
         }
+        .sound-panel {
+          margin: 10px 16px;
+          padding: 14px;
+          border: 2px solid #222;
+          border-radius: 10px;
+          background: #fff;
+          font-family: var(--font-plain);
+          max-width: 520px;
+        }
+        .sound-panel__title { font-size: 18px; font-weight: 800; margin-bottom: 8px; }
+        .sound-row { display: flex; gap: 8px; margin-bottom: 8px; }
+        .sound-row__pick,
+        .sound-row__test,
+        .sound-panel__done {
+          padding: 12px 14px;
+          border: 2px solid #222;
+          border-radius: 8px;
+          background: #fff;
+          font-family: var(--font-plain);
+          font-size: 18px;
+          font-weight: 700;
+          cursor: pointer;
+        }
+        .sound-row__pick { flex: 1; text-align: left; }
+        .sound-row.is-on .sound-row__pick { background: #138a36; border-color: #138a36; color: #fff; }
+        .sound-panel__hint { font-size: 15px; color: #555; margin: 4px 0 10px; }
+        .sound-panel__done { background: #222; color: #fff; }
         .kitchen-alerts {
           font-size: 0.85rem;
           font-weight: 700;
