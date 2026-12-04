@@ -22,7 +22,7 @@ import KitchenSheet from "../components/KitchenSheet";
 import KitchenOrderCard from "../components/KitchenOrderCard";
 import KitchenOrderDetail from "../components/KitchenOrderDetail";
 import { loadRing, startRing } from "../utils/kitchenSounds";
-import { formatScheduleText } from "../utils/orderText";
+import { formatScheduleText, orderRef } from "../utils/orderText";
 import { paymentLineFor } from "../utils/orderRules";
 import { STAFF_EMAIL } from "../utils/kitchenAuth";
 import KitchenHealth from "../components/KitchenHealth";
@@ -312,7 +312,6 @@ export default function KitchenDashboard() {
 
   // − / + only change a draft; Confirm, then "Yes, Change It", saves it.
   const [waitDraft, setWaitDraft] = useState(null); // null = no unsaved change
-  const [waitAsking, setWaitAsking] = useState(false);
   const [waitSaving, setWaitSaving] = useState(false);
   const [waitSaved, setWaitSaved] = useState(null); // success note text
   const shownWait = waitDraft || waitTimes;
@@ -323,7 +322,6 @@ export default function KitchenDashboard() {
     const base = waitDraft || waitTimes;
     const next = { ...base, [key]: Math.min(MAX_WAIT, Math.max(MIN_WAIT[key], base[key] + delta)) };
     setWaitDraft(next);
-    setWaitAsking(false);
     setWaitSaved(null);
     setWaitError(null);
   };
@@ -352,7 +350,6 @@ export default function KitchenDashboard() {
       );
     }
     setWaitSaving(false);
-    setWaitAsking(false);
   };
 
   // the success note fades after a while
@@ -524,7 +521,13 @@ export default function KitchenDashboard() {
       <main className="kitchen-body">
         {/* Wait times customers see; can only go up from 20 / 45 min */}
         {showWait && (
-        <KitchenSheet title="Wait Times Customers See" onClose={() => setShowWait(false)}>
+        <KitchenSheet
+          title="Wait Times Customers See"
+          onClose={() => {
+            setShowWait(false);
+            setWaitDraft(null); // closing without Save keeps the old times
+          }}
+        >
         <div className="wait-panel">
           {[
             ["carryout", "Carryout"],
@@ -549,29 +552,16 @@ export default function KitchenDashboard() {
             </div>
           ))}
           <div className="wait-panel__actions">
-            {waitDirty && !waitAsking && (
+            {/* one tap to save; this pop-up is already a deliberate step */}
+            {waitDirty && (
               <>
-                <button type="button" className="wait-cancel" onClick={() => setWaitDraft(null)}>
-                  Cancel
-                </button>
-                <button type="button" className="wait-confirm" onClick={() => setWaitAsking(true)}>
-                  Confirm
-                </button>
-              </>
-            )}
-            {waitDirty && waitAsking && (
-              <div className="wait-ask">
-                <span>
-                  Change to {waitDraft.carryout} min carryout and {waitDraft.delivery} min delivery? Customers see it right
-                  away.
-                </span>
-                <button type="button" className="wait-cancel" onClick={() => setWaitAsking(false)} disabled={waitSaving}>
-                  No
+                <button type="button" className="wait-cancel" onClick={() => setWaitDraft(null)} disabled={waitSaving}>
+                  Undo
                 </button>
                 <button type="button" className="wait-confirm" onClick={saveWait} disabled={waitSaving}>
-                  {waitSaving ? "Saving..." : "Yes, Change It"}
+                  {waitSaving ? "Saving..." : "Save"}
                 </button>
-              </div>
+              </>
             )}
           </div>
           {(waitSaved || waitError || waitDirty) && (
@@ -581,7 +571,7 @@ export default function KitchenDashboard() {
               ) : waitSaved ? (
                 <span className="wait-panel__ok">✓ {waitSaved}</span>
               ) : (
-                <span className="wait-panel__pending">Not changed yet. Tap Confirm to change it on the site.</span>
+                <span className="wait-panel__pending">Not saved yet. Tap Save and customers see the new time right away.</span>
               )}
             </div>
           )}
@@ -602,13 +592,6 @@ export default function KitchenDashboard() {
           audioCtxRef={audioCtxRef}
           onEnableAlerts={enableAlerts}
         />
-        {ordersError && (
-          <p className="kitchen-error">
-            ⚠ Couldn't load live orders ({ordersError}). This dashboard needs a Firestore
-            index on "orders" for completed + createdAt — check the Firebase console, or
-            reload once it's fixed.
-          </p>
-        )}
         {!ordersError && shown.length === 0 && (
           <p className="kitchen-empty">
             {filter === "all" ? "No orders right now." : `No ${TABS.find((t) => t[0] === filter)[1].toLowerCase()} orders.`}
@@ -674,7 +657,7 @@ export default function KitchenDashboard() {
           <p>576 Concession Street, 905-385-9888</p>
           <hr />
           <p>
-            Order: {printingOrder.id}
+            Order #{orderRef(printingOrder.id)}
             <br />
             Placed:{" "}
             {printingOrder.createdAt?.toDate

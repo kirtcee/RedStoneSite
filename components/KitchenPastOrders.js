@@ -11,6 +11,7 @@ import { cancelReasonLabel } from "../utils/cancelReasons";
 import { useEffect, useMemo, useState } from "react";
 import { collection, onSnapshot, orderBy, query, where, limit, doc, updateDoc } from "firebase/firestore";
 import { db } from "../utils/firebaseConfig";
+import { orderRef } from "../utils/orderText";
 import { formatMoney } from "./Pricing";
 
 const PAGE = 100;
@@ -94,7 +95,6 @@ export default function KitchenPastOrders({ open, onClose, describeItem, onPrint
           placeholder="Search by name, phone number or order number"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          autoFocus
         />
         <div className="po-note">
           {loading
@@ -126,7 +126,7 @@ export default function KitchenPastOrders({ open, onClose, describeItem, onPrint
                 </button>
                 {isOpen && (
                   <div className="po-row__more">
-                    <div className="po-row__id">Order number: {o.id}</div>
+                    <div className="po-row__id">Order #{orderRef(o.id)}</div>
                     {o.cancelled && (
                       <div className="po-row__addr">
                         Cancelled: {cancelReasonLabel(o.cancelReason)}

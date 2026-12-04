@@ -143,10 +143,10 @@ export default function KitchenOrderCard({
             {!v.ready && (
             <span className="kc-steps">
               <button type="button" aria-label={`${TIME_STEP} minutes later`} disabled={busy} onClick={() => nudge(TIME_STEP)}>
-                ▲
+                +{TIME_STEP}
               </button>
               <button type="button" aria-label={`${TIME_STEP} minutes sooner`} disabled={busy} onClick={() => nudge(-TIME_STEP)}>
-                ▼
+                -{TIME_STEP}
               </button>
             </span>
             )}
@@ -317,13 +317,14 @@ export default function KitchenOrderCard({
         .kc-time__value--clock { font-size: 22px; }
         .kc-steps { display: flex; flex-direction: column; gap: 3px; }
         .kc-steps button {
-          width: 40px;
-          height: 24px;
+          width: 46px;
+          height: 28px;
           border: 0;
-          border-radius: 6px;
+          border-radius: 8px;
           background: rgba(255, 255, 255, 0.22);
           color: #fff;
-          font-size: 12px;
+          font-size: 15px;
+          font-weight: 800;
           line-height: 1;
           cursor: pointer;
         }

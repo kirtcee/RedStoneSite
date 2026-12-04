@@ -3,9 +3,27 @@
 // Pop-up panel on the kitchen screen (ordering on/off, sold out, wait
 // times). Opens from the buttons in the top bar; tap Done or outside it to
 // close. The NEW ORDER popup always shows on top of it.
-export default function KitchenSheet({ title, onClose, children }) {
+import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
+
+// Drawn into the kitchen screen's root (not where it's opened from): the
+// Glass look's blur on a card or the order view would otherwise trap a
+// full-screen pop-up inside that card.
+export default function KitchenSheet(props) {
+  const [target, setTarget] = useState(null);
+  useEffect(() => setTarget(document.querySelector(".kitchen") || document.body), []);
+  if (!target) return null;
+  return createPortal(<Sheet {...props} />, target);
+}
+
+function Sheet({ title, onClose, children }) {
   return (
-    <div className="ks" role="dialog" aria-modal="true" aria-label={title} onClick={onClose}>
+    <div className="ks" role="dialog" aria-modal="true" aria-label={title}
+      onClick={(e) => {
+        e.stopPropagation(); // (React passes clicks up to where it was opened from, e.g. a card)
+        onClose();
+      }}
+    >
       <div className="ks__card" onClick={(e) => e.stopPropagation()}>
         <div className="ks__head">
           <span className="ks__title">{title}</span>

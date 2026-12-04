@@ -90,7 +90,7 @@ html .kitchen.kitchen--glass .kc-items li { border-color: rgba(10, 30, 70, 0.07)
 html .kitchen.kitchen--glass .kc-note,
 html .kitchen.kitchen--glass .kc-item__note { background: rgba(255, 226, 140, 0.6); border-radius: 14px; }
 html .kitchen.kitchen--glass .kc-tool,
-html .kitchen.kitchen--glass .kc-open {
+html .kitchen.kitchen--glass .kco-open {
   background: rgba(255, 255, 255, 0.55);
   border: 1px solid rgba(255, 255, 255, 0.9);
   box-shadow: 0 2px 8px rgba(15, 35, 90, 0.1);
@@ -217,3 +217,40 @@ html .kitchen.kitchen--glass .kh-drawer .kh-look__opts button {
 html .kitchen.kitchen--glass .kh-drawer .kh-look__opts button.is-on { background: #0b1f44; color: #fff; }
 html .kitchen.kitchen--glass .kc-name { font-size: 26px; }
 html .kitchen.kitchen--glass .kc-head { padding: 12px 14px; }
+
+/* ---------- past orders ---------- */
+html .kitchen.kitchen--glass .po-backdrop { background: rgba(20, 40, 90, 0.25); }
+html .kitchen.kitchen--glass .po {
+  border-radius: 30px;
+  background: rgba(255, 255, 255, 0.75);
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  box-shadow: var(--glass-shine), 0 20px 50px rgba(15, 35, 90, 0.3);
+  -webkit-backdrop-filter: var(--blur);
+  backdrop-filter: var(--blur);
+}
+html .kitchen.kitchen--glass .po-search {
+  border: 1px solid rgba(11, 31, 68, 0.15);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.8);
+  padding-left: 20px;
+}
+html .kitchen.kitchen--glass .po-row { border-color: rgba(11, 31, 68, 0.08); }
+html .kitchen.kitchen--glass .po-row__main { background: transparent; }
+
+/* ---------- pop-up contents ---------- */
+html .kitchen.kitchen--glass .wait-panel,
+html .kitchen.kitchen--glass .ko,
+html .kitchen.kitchen--glass .kso {
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.6);
+}
+html .kitchen.kitchen--glass .wait-confirm,
+html .kitchen.kitchen--glass .wait-cancel,
+html .kitchen.kitchen--glass .ks__done { border-radius: 999px; }
+html .kitchen.kitchen--glass .ks__done { background: #0b1f44; }
+html .kitchen.kitchen--glass .ks__head { border-color: rgba(11, 31, 68, 0.08); }
+
+/* ---------- cancel panel ---------- */
+html .kitchen.kitchen--glass .kco-reason,
+html .kitchen.kitchen--glass .kco-yes,
+html .kitchen.kitchen--glass .kco-no { border-radius: 999px; }
