@@ -1,14 +1,13 @@
 /* styles/kitchenGlass.css
  *
- * EXPERIMENT: the "Glass" look for the kitchen screen (pages/kitchen.js),
+ * The "Glass" look of the kitchen screen (pages/kitchen.js),
  * in the style of Apple's frosted-glass design: a soft blue gradient behind
  * everything, see-through frosted panels with a bright edge, big rounded
- * corners and tinted glass headers. Only applies when the kitchen root has
- * the class "kitchen--glass" (turned on in the ☰ menu, saved per tablet).
+ * corners and tinted glass headers. The kitchen root always has the class
+ * "kitchen--glass"; these rules sit on top of the components' own styles.
  *
  * Every rule starts with "html .kitchen.kitchen--glass" so it beats the
- * components' own styles. To drop the experiment: delete this file, its
- * import in pages/_app.js and the Look switch in pages/kitchen.js.
+ * components' own styles.
  */
 
 html .kitchen.kitchen--glass {
@@ -208,13 +207,6 @@ html .kitchen.kitchen--glass .undo-bar {
   -webkit-backdrop-filter: var(--blur);
   backdrop-filter: var(--blur);
 }
-html .kitchen.kitchen--glass .kh-drawer .kh-look__opts { background: rgba(11, 31, 68, 0.1); }
-html .kitchen.kitchen--glass .kh-drawer .kh-look__opts button {
-  background: transparent;
-  border: 0;
-  box-shadow: none;
-}
-html .kitchen.kitchen--glass .kh-drawer .kh-look__opts button.is-on { background: #0b1f44; color: #fff; }
 html .kitchen.kitchen--glass .kc-name { font-size: 26px; }
 html .kitchen.kitchen--glass .kc-head { padding: 12px 14px; }
 
