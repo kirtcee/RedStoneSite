@@ -52,7 +52,13 @@ function RootApp({ Component, pageProps }) {
       <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
       {/* Home-screen icons and link previews (scripts/share-images.py) */}
       <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-      <link rel="manifest" href="/site.webmanifest" />
+      {/* staff pages install as their own "RS Kitchen" app that opens on the
+          kitchen screen; everything else installs as the customer app */}
+      <link
+        key="manifest"
+        rel="manifest"
+        href={/^\/(kitchen|stats)/.test(router.pathname) ? "/kitchen.webmanifest" : "/site.webmanifest"}
+      />
       <meta name="theme-color" content="#000000" />
       <meta key="og:type" property="og:type" content="website" />
       <meta key="og:site_name" property="og:site_name" content="Red Stone Pizza" />
