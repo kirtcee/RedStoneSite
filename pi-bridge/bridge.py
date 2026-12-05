@@ -1,0 +1,618 @@
+#!/usr/bin/env python3
+"""
+Red Stone printer bridge (runs on the Raspberry Pi).
+
+The Pi pretends to be a Bluetooth receipt printer. DoorDash, Skip and our
+kitchen app all "print" to it over Bluetooth, and it passes each job, one at
+a time, to the real Star printer plugged into it by USB, sending the
+printer's answers (model, paper, cover...) back to whoever asked. Only the
+Pi ever connects to the printer, so no app can hold it and block the others.
+
+    DoorDash tablet --+
+    Skip tablet ------+-- Bluetooth --> this Pi -- USB --> Star printer
+    Kitchen app ------+
+
+Pieces:
+  Arbiter      whose turn it is: an app keeps the printer while it's sending
+               (plus IDLE_RELEASE seconds of quiet), then the next one goes
+  UsbPrinter   the USB connection to the Star (reconnects by itself)
+  serve_client one Bluetooth connection (one tablet)
+  Bluetooth    BlueZ over D-Bus: our name, always pairable, a "serial port"
+               printer service, and auto-accepting pairing
+  web page     http://redstone-bridge.local  status, settings, log
+
+Settings live in /etc/redstone-bridge.json (also changeable on the web page).
+Updates itself from GitHub (update.sh, every few minutes).
+"""
+import collections
+import html
+import json
+import logging
+import os
+import select
+import threading
+import time
+import urllib.parse
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+VERSION = "0.1.0"
+CONFIG_PATH = os.environ.get("BRIDGE_CONFIG", "/etc/redstone-bridge.json")
+DEFAULTS = {
+    "bt_name": "Star Micronics",  # the name tablets see; copy the real printer's
+    "pairing": True,  # let new tablets find and pair with the bridge
+    "idle_release_s": 1.0,  # quiet time before the next app gets the printer
+    "lock_wait_s": 120,  # how long an app waits for its turn
+    "detailed_log": False,  # log the first bytes of everything (test prints only!)
+    "web_port": 80,
+}
+SPP_UUID = "00001101-0000-1000-8000-00805f9b34fb"  # Bluetooth "serial port" (what printers use)
+STAR_USB_VENDOR = 0x0519  # Star Micronics
+
+log = logging.getLogger("bridge")
+
+
+# ---------------------------------------------------------------- settings
+class Config:
+    def __init__(self, path=CONFIG_PATH):
+        self.path = path
+        self.data = dict(DEFAULTS)
+        try:
+            with open(path) as f:
+                self.data.update(json.load(f))
+        except FileNotFoundError:
+            pass
+        except Exception as e:  # a broken file shouldn't stop printing
+            log.warning("config unreadable (%s), using defaults", e)
+
+    def __getitem__(self, k):
+        return self.data.get(k, DEFAULTS.get(k))
+
+    def update(self, **kv):
+        self.data.update(kv)
+        try:
+            with open(self.path, "w") as f:
+                json.dump(self.data, f, indent=2)
+        except Exception as e:
+            log.warning("couldn't save settings: %s", e)
+
+
+# ---------------------------------------------------------------- activity log
+class Events:
+    """The last few hundred things that happened, for the web page."""
+
+    def __init__(self, keep=300):
+        self.items = collections.deque(maxlen=keep)
+        self.lock = threading.Lock()
+
+    def add(self, who, what, data=b"", detailed=False):
+        e = {"t": time.time(), "who": who, "what": what, "bytes": len(data)}
+        if detailed and data:
+            e["hex"] = data[:96].hex(" ")
+        with self.lock:
+            self.items.appendleft(e)
+        log.info("%s: %s (%d bytes)", who, what, len(data))
+
+    def recent(self, n=100):
+        with self.lock:
+            return list(self.items)[:n]
+
+
+# ---------------------------------------------------------------- whose turn
+class Arbiter:
+    """One app at a time. An app gets the printer when it sends something and
+    keeps it until it has been quiet for idle_release_s seconds (so a ticket
+    sent in several pieces isn't mixed with another app's)."""
+
+    def __init__(self, idle_release_s):
+        self.idle = idle_release_s
+        self.cond = threading.Condition()
+        self.owner = None
+        self.last = 0.0
+
+    def acquire(self, client, wait_s):
+        deadline = time.monotonic() + wait_s
+        with self.cond:
+            while self.owner is not None and self.owner is not client:
+                if self._expired():
+                    self._free()
+                    continue
+                left = deadline - time.monotonic()
+                if left <= 0:
+                    return False
+                self.cond.wait(min(left, 0.1))
+            self.owner = client
+            self.last = time.monotonic()
+            return True
+
+    def touch(self, client):
+        with self.cond:
+            if self.owner is client:
+                self.last = time.monotonic()
+
+    def release(self, client):
+        with self.cond:
+            if self.owner is client:
+                self._free()
+
+    def current(self):
+        with self.cond:
+            if self.owner is not None and self._expired():
+                self._free()
+            return self.owner
+
+    def _expired(self):
+        return time.monotonic() - self.last > self.idle
+
+    def _free(self):
+        self.owner = None
+        self.cond.notify_all()
+
+
+# ---------------------------------------------------------------- one tablet
+class Client:
+    """One Bluetooth connection, as a raw file descriptor (what BlueZ gives us)."""
+
+    def __init__(self, fd, name):
+        self.fd = fd
+        self.name = name
+        self.closed = False
+        self.wlock = threading.Lock()
+        self.since = time.time()
+        self.jobs = 0
+        self.bytes_in = 0
+
+    def recv(self, timeout=0.5):
+        r, _, _ = select.select([self.fd], [], [], timeout)
+        if not r:
+            return None  # nothing yet
+        data = os.read(self.fd, 4096)
+        return data  # b"" = disconnected
+
+    def send(self, data):
+        with self.wlock:
+            view = memoryview(data)
+            while view:
+                n = os.write(self.fd, view)
+                view = view[n:]
+
+    def close(self):
+        if not self.closed:
+            self.closed = True
+            try:
+                os.close(self.fd)
+            except OSError:
+                pass
+
+
+class Bridge:
+    def __init__(self, config, printer, events):
+        self.config = config
+        self.printer = printer
+        self.events = events
+        self.arbiter = Arbiter(config["idle_release_s"])
+        self.clients = []
+        self.clock = threading.Lock()
+        self.last_status = b""  # the printer's last answer nobody was waiting for
+
+    # replies from the printer go to whoever has the printer right now
+    def on_printer_reply(self, data):
+        owner = self.arbiter.current()
+        if owner is not None and not owner.closed:
+            try:
+                owner.send(data)
+                self.events.add(owner.name, "printer answered", data, self.config["detailed_log"])
+                return
+            except OSError:
+                pass
+        self.last_status = data[-64:]
+
+    def serve_client(self, client):
+        with self.clock:
+            self.clients.append(client)
+        self.events.add(client.name, "connected")
+        busy = False
+        try:
+            while True:
+                data = client.recv(0.5)
+                if data is None:
+                    if busy and self.arbiter.current() is not client:
+                        busy = False  # its turn ended
+                    continue
+                if not data:
+                    break
+                client.bytes_in += len(data)
+                if not self.arbiter.acquire(client, self.config["lock_wait_s"]):
+                    self.events.add(client.name, "gave up waiting for the printer", data)
+                    continue
+                if not busy:
+                    busy = True
+                    client.jobs += 1
+                    self.events.add(client.name, "printing", data, self.config["detailed_log"])
+                try:
+                    self.printer.write(data)
+                except Exception as e:
+                    self.events.add(client.name, f"printer error: {e}")
+                self.arbiter.touch(client)
+        except OSError as e:
+            self.events.add(client.name, f"connection error: {e}")
+        finally:
+            self.arbiter.release(client)
+            client.close()
+            with self.clock:
+                if client in self.clients:
+                    self.clients.remove(client)
+            self.events.add(client.name, "disconnected")
+
+    def start_client(self, fd, name):
+        c = Client(fd, name)
+        threading.Thread(target=self.serve_client, args=(c,), daemon=True, name=f"client-{name}").start()
+        return c
+
+
+# ---------------------------------------------------------------- the Star, by USB
+class UsbPrinter:
+    """The Star printer on USB (bulk out = to the printer, bulk in = its answers).
+    Keeps trying to (re)connect; a reader thread passes answers to on_reply."""
+
+    def __init__(self, events, on_reply):
+        self.events = events
+        self.on_reply = on_reply
+        self.dev = self.ep_out = self.ep_in = None
+        self.name = ""
+        self.wlock = threading.Lock()
+
+    @property
+    def connected(self):
+        return self.ep_out is not None
+
+    def _connect(self):
+        import usb.core
+        import usb.util
+
+        dev = usb.core.find(idVendor=STAR_USB_VENDOR)
+        if dev is None:
+            return False
+        try:
+            dev.set_configuration()
+        except Exception:
+            pass  # already configured
+        cfg = dev.get_active_configuration()
+        for intf in cfg:
+            out_ep = usb.util.find_descriptor(
+                intf, custom_match=lambda e: usb.util.endpoint_direction(e.bEndpointAddress) == usb.util.ENDPOINT_OUT
+                and usb.util.endpoint_type(e.bmAttributes) == usb.util.ENDPOINT_TYPE_BULK
+            )
+            in_ep = usb.util.find_descriptor(
+                intf, custom_match=lambda e: usb.util.endpoint_direction(e.bEndpointAddress) == usb.util.ENDPOINT_IN
+                and usb.util.endpoint_type(e.bmAttributes) == usb.util.ENDPOINT_TYPE_BULK
+            )
+            if out_ep is None:
+                continue
+            try:
+                if dev.is_kernel_driver_active(intf.bInterfaceNumber):
+                    dev.detach_kernel_driver(intf.bInterfaceNumber)  # (the "usblp" driver)
+            except Exception:
+                pass
+            usb.util.claim_interface(dev, intf.bInterfaceNumber)
+            self.dev, self.ep_out, self.ep_in = dev, out_ep, in_ep
+            try:
+                self.name = f"{usb.util.get_string(dev, dev.iManufacturer)} {usb.util.get_string(dev, dev.iProduct)}"
+            except Exception:
+                self.name = "Star printer"
+            self.events.add("USB", f"printer connected: {self.name}")
+            return True
+        return False
+
+    def _drop(self, why):
+        if self.connected:
+            self.events.add("USB", f"printer disconnected ({why})")
+        self.dev = self.ep_out = self.ep_in = None
+
+    def write(self, data):
+        if not self.connected:
+            raise IOError("printer not connected by USB")
+        with self.wlock:
+            try:
+                for i in range(0, len(data), 4096):
+                    self.ep_out.write(data[i : i + 4096], timeout=15000)
+            except Exception as e:
+                self._drop(str(e))
+                raise
+
+    def run(self):
+        """connect / read answers, forever"""
+        while True:
+            if not self.connected:
+                try:
+                    if not self._connect():
+                        time.sleep(3)
+                        continue
+                except Exception as e:
+                    log.warning("USB connect failed: %s", e)
+                    time.sleep(3)
+                    continue
+            if self.ep_in is None:
+                time.sleep(0.5)
+                continue
+            try:
+                data = bytes(self.ep_in.read(512, timeout=200))
+                if data:
+                    self.on_reply(data)
+            except Exception as e:
+                if "timeout" in str(e).lower() or "timed out" in str(e).lower():
+                    continue
+                self._drop(str(e))
+                time.sleep(1)
+
+
+# ---------------------------------------------------------------- Bluetooth (BlueZ over D-Bus)
+def run_bluetooth(bridge, config, events):
+    import dbus
+    import dbus.mainloop.glib
+    import dbus.service
+    from gi.repository import GLib
+
+    dbus.mainloop.glib.DBusGMainLoop(set_as_default=True)
+    bus = dbus.SystemBus()
+
+    def device_name(path):
+        try:
+            props = dbus.Interface(bus.get_object("org.bluez", path), "org.freedesktop.DBus.Properties")
+            return str(props.Get("org.bluez.Device1", "Alias"))
+        except Exception:
+            return str(path).split("/")[-1]
+
+    def trust(path):
+        try:
+            props = dbus.Interface(bus.get_object("org.bluez", path), "org.freedesktop.DBus.Properties")
+            props.Set("org.bluez.Device1", "Trusted", True)
+        except Exception:
+            pass
+
+    class Profile(dbus.service.Object):
+        @dbus.service.method("org.bluez.Profile1", in_signature="oha{sv}", out_signature="")
+        def NewConnection(self, device, fd, props):
+            trust(device)
+            bridge.start_client(fd.take(), device_name(device))
+
+        @dbus.service.method("org.bluez.Profile1", in_signature="o", out_signature="")
+        def RequestDisconnection(self, device):
+            pass
+
+        @dbus.service.method("org.bluez.Profile1", in_signature="", out_signature="")
+        def Release(self):
+            pass
+
+    class Agent(dbus.service.Object):
+        """accepts pairing without a code (like most receipt printers)"""
+
+        @dbus.service.method("org.bluez.Agent1", in_signature="", out_signature="")
+        def Release(self):
+            pass
+
+        @dbus.service.method("org.bluez.Agent1", in_signature="o", out_signature="s")
+        def RequestPinCode(self, device):
+            trust(device)
+            return "0000"
+
+        @dbus.service.method("org.bluez.Agent1", in_signature="o", out_signature="u")
+        def RequestPasskey(self, device):
+            trust(device)
+            return dbus.UInt32(0)
+
+        @dbus.service.method("org.bluez.Agent1", in_signature="ouq", out_signature="")
+        def DisplayPasskey(self, device, passkey, entered):
+            pass
+
+        @dbus.service.method("org.bluez.Agent1", in_signature="os", out_signature="")
+        def DisplayPinCode(self, device, pincode):
+            pass
+
+        @dbus.service.method("org.bluez.Agent1", in_signature="ou", out_signature="")
+        def RequestConfirmation(self, device, passkey):
+            trust(device)
+            events.add(device_name(device), "paired")
+
+        @dbus.service.method("org.bluez.Agent1", in_signature="o", out_signature="")
+        def RequestAuthorization(self, device):
+            trust(device)
+
+        @dbus.service.method("org.bluez.Agent1", in_signature="os", out_signature="")
+        def AuthorizeService(self, device, uuid):
+            trust(device)
+
+        @dbus.service.method("org.bluez.Agent1", in_signature="", out_signature="")
+        def Cancel(self):
+            pass
+
+    profile = Profile(bus, "/redstone/printer")
+    agent = Agent(bus, "/redstone/agent")
+    pm = dbus.Interface(bus.get_object("org.bluez", "/org/bluez"), "org.bluez.ProfileManager1")
+    pm.RegisterProfile(
+        profile,
+        SPP_UUID,
+        {
+            "Name": "Serial Port",
+            "Role": "server",
+            "Channel": dbus.UInt16(1),
+            "RequireAuthentication": False,
+            "RequireAuthorization": False,
+            "AutoConnect": True,
+        },
+    )
+    am = dbus.Interface(bus.get_object("org.bluez", "/org/bluez"), "org.bluez.AgentManager1")
+    am.RegisterAgent(agent, "NoInputNoOutput")
+    am.RequestDefaultAgent(agent)
+    apply_adapter_settings(bus, config, events)
+    events.add("Bluetooth", f'ready as "{config["bt_name"]}"')
+    GLib.MainLoop().run()
+
+
+def apply_adapter_settings(bus, config, events):
+    """name, always visible and pairable (if pairing is on)"""
+    import dbus
+
+    try:
+        om = dbus.Interface(bus.get_object("org.bluez", "/"), "org.freedesktop.DBus.ObjectManager")
+        for path, ifaces in om.GetManagedObjects().items():
+            if "org.bluez.Adapter1" not in ifaces:
+                continue
+            props = dbus.Interface(bus.get_object("org.bluez", path), "org.freedesktop.DBus.Properties")
+            props.Set("org.bluez.Adapter1", "Powered", True)
+            props.Set("org.bluez.Adapter1", "Alias", config["bt_name"])
+            props.Set("org.bluez.Adapter1", "DiscoverableTimeout", dbus.UInt32(0))
+            props.Set("org.bluez.Adapter1", "PairableTimeout", dbus.UInt32(0))
+            props.Set("org.bluez.Adapter1", "Discoverable", bool(config["pairing"]))
+            props.Set("org.bluez.Adapter1", "Pairable", bool(config["pairing"]))
+    except Exception as e:
+        events.add("Bluetooth", f"couldn't apply settings: {e}")
+
+
+def set_bt_name_and_pairing(config, events):
+    """called from the web page after a settings change"""
+    try:
+        import dbus
+
+        apply_adapter_settings(dbus.SystemBus(), config, events)
+        events.add("Bluetooth", f'name "{config["bt_name"]}", pairing {"on" if config["pairing"] else "off"}')
+    except Exception as e:
+        events.add("Bluetooth", f"couldn't change settings: {e}")
+
+
+# ---------------------------------------------------------------- web page
+PAGE = """<!doctype html><html><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="refresh" content="{refresh}">
+<title>Red Stone Printer Bridge</title>
+<style>
+body{{font-family:-apple-system,system-ui,Roboto,sans-serif;margin:0;padding:16px;background:#eef3fb;color:#111}}
+h1{{font-size:24px;margin:0 0 12px}} h2{{font-size:18px;margin:18px 0 8px}}
+.card{{background:#fff;border-radius:16px;padding:14px 16px;margin-bottom:12px;box-shadow:0 2px 10px rgba(0,0,0,.06)}}
+.ok{{color:#0b7a3b;font-weight:700}} .bad{{color:#c62828;font-weight:700}}
+table{{width:100%;border-collapse:collapse;font-size:15px}} td{{padding:6px 4px;border-top:1px solid #eee;vertical-align:top}}
+.t{{color:#666;white-space:nowrap}} code{{font-size:12px;word-break:break-all;color:#555}}
+input[type=text]{{font-size:17px;padding:8px 12px;border:1px solid #ccc;border-radius:999px;width:260px;max-width:100%}}
+button{{font-size:16px;font-weight:700;padding:9px 18px;border:0;border-radius:999px;background:#0b1f44;color:#fff;margin-top:6px}}
+label{{display:block;margin:8px 0}}
+</style></head><body>
+<h1>Red Stone Printer Bridge</h1>
+<div class="card">
+<div>Printer (USB): {printer}</div>
+<div>Bluetooth name: <b>{bt_name}</b> &nbsp; Pairing: {pairing}</div>
+<div>Connected tablets: {clients}</div>
+<div>Using the printer now: {owner}</div>
+<div class="t">Version {version}, running since {since}</div>
+</div>
+<div class="card"><h2>Settings</h2>
+<form method="post" action="/settings">
+<label>Bluetooth name (what tablets see)<br><input type="text" name="bt_name" value="{bt_name_attr}"></label>
+<label><input type="checkbox" name="pairing" {pairing_checked}> Let new tablets pair</label>
+<label><input type="checkbox" name="detailed_log" {detailed_checked}> Detailed log (only for test prints: it records ticket contents)</label>
+<button type="submit">Save</button>
+</form></div>
+<div class="card"><h2>Activity (newest first)</h2>
+<table>{rows}</table>
+<p><a href="/log.json">Download the log</a></p></div>
+</body></html>"""
+
+
+def make_handler(bridge, config, events, printer, started):
+    class Handler(BaseHTTPRequestHandler):
+        def log_message(self, *a):
+            pass
+
+        def _send(self, code, body, ctype="text/html; charset=utf-8"):
+            b = body.encode() if isinstance(body, str) else body
+            self.send_response(code)
+            self.send_header("Content-Type", ctype)
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(b)
+
+        def do_GET(self):
+            if self.path.startswith("/log.json"):
+                return self._send(200, json.dumps(events.recent(300), indent=1), "application/json")
+            if self.path.startswith("/status.json"):
+                return self._send(200, json.dumps(status()), "application/json")
+            rows = []
+            for e in events.recent(120):
+                t = time.strftime("%I:%M:%S %p", time.localtime(e["t"]))
+                extra = f'<br><code>{html.escape(e["hex"])}</code>' if e.get("hex") else ""
+                size = f' ({e["bytes"]} bytes)' if e["bytes"] else ""
+                rows.append(
+                    f'<tr><td class="t">{t}</td><td><b>{html.escape(e["who"])}</b></td>'
+                    f'<td>{html.escape(e["what"])}{size}{extra}</td></tr>'
+                )
+            st = status()
+            self._send(
+                200,
+                PAGE.format(
+                    refresh=5,
+                    printer=f'<span class="ok">{html.escape(st["printer"])}</span>' if st["printer_ok"] else '<span class="bad">not found, check the USB cable and that the printer is on</span>',
+                    bt_name=html.escape(config["bt_name"]),
+                    bt_name_attr=html.escape(config["bt_name"], quote=True),
+                    pairing="on" if config["pairing"] else "off",
+                    clients=html.escape(", ".join(st["clients"]) or "none"),
+                    owner=html.escape(st["owner"] or "nobody"),
+                    version=VERSION,
+                    since=time.strftime("%b %d %I:%M %p", time.localtime(started)),
+                    pairing_checked="checked" if config["pairing"] else "",
+                    detailed_checked="checked" if config["detailed_log"] else "",
+                    rows="".join(rows) or "<tr><td>Nothing yet.</td></tr>",
+                ),
+            )
+
+        def do_POST(self):
+            if not self.path.startswith("/settings"):
+                return self._send(404, "not found")
+            n = int(self.headers.get("Content-Length") or 0)
+            form = urllib.parse.parse_qs(self.rfile.read(n).decode())
+            name = (form.get("bt_name", [""])[0] or config["bt_name"]).strip()[:40]
+            config.update(bt_name=name, pairing="pairing" in form, detailed_log="detailed_log" in form)
+            set_bt_name_and_pairing(config, events)
+            self.send_response(303)
+            self.send_header("Location", "/")
+            self.end_headers()
+
+    def status():
+        owner = bridge.arbiter.current()
+        with bridge.clock:
+            names = [c.name for c in bridge.clients]
+        return {
+            "version": VERSION,
+            "printer_ok": printer.connected,
+            "printer": printer.name if printer.connected else "",
+            "clients": names,
+            "owner": owner.name if owner else None,
+            "bt_name": config["bt_name"],
+            "pairing": config["pairing"],
+        }
+
+    return Handler
+
+
+# ---------------------------------------------------------------- start
+def main():
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
+    config = Config()
+    events = Events()
+    holder = {}
+    printer = UsbPrinter(events, lambda data: holder["bridge"].on_printer_reply(data))
+    bridge = Bridge(config, printer, events)
+    holder["bridge"] = bridge
+    started = time.time()
+    events.add("Bridge", f"started (version {VERSION})")
+
+    threading.Thread(target=printer.run, daemon=True, name="usb").start()
+    web = ThreadingHTTPServer(("0.0.0.0", int(config["web_port"])), make_handler(bridge, config, events, printer, started))
+    threading.Thread(target=web.serve_forever, daemon=True, name="web").start()
+    while True:  # Bluetooth (restarts itself if BlueZ restarts)
+        try:
+            run_bluetooth(bridge, config, events)
+        except Exception as e:
+            events.add("Bluetooth", f"stopped: {e}; restarting")
+            time.sleep(5)
+
+
+if __name__ == "__main__":
+    main()

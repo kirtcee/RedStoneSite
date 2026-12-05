@@ -49,7 +49,15 @@ branch; merging it into `main` is what puts it on the live site.
       Settings > This tablet: choose the paired Star printer, Bluetooth
       Test, turn on "Print tickets from this tablet", tap "Allow" for running
       all the time. Only ONE tablet prints. Test Print, then a test order.
-- [ ] **Separate printer for DoorDash (and Skip)**: tested, the Star takes
+- [ ] **Printer bridge (trying first)**: a Raspberry Pi pretends to be a
+      Bluetooth printer; DoorDash, Skip and the kitchen app print to it and it
+      passes jobs to the Star by USB, so DoorDash can't hog the printer. Code
+      and setup steps in `pi-bridge/README.md`. Buy: Raspberry Pi 4 kit +
+      USB cable. Checkpoints: DoorDash accepts the Pi as a printer; DoorDash
+      prints through it; all three print with DoorDash connected; a real
+      shift. If it fails: the two-printer plan below (check the UEWB return
+      window first).
+- [ ] **Separate printer for DoorDash (and Skip)** (plan B): tested, the Star takes
       only one connection at a time (Bluetooth, network or USB) and DoorDash
       holds it while open, so they can't share it.
       1. Star TSP143IV UEWB = website orders: kitchen app set to **Network**
