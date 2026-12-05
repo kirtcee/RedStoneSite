@@ -50,6 +50,7 @@ android {
 
 dependencies {
     // Star Micronics' printer library (Bluetooth printing)
-    implementation("com.starmicronics:stario10:1.14.0")
+    // 1.12.1: newer versions need a newer Android toolkit (compileSdk 37)
+    implementation("com.starmicronics:stario10:1.12.1")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.7.3")
 }
