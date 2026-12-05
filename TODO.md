@@ -57,6 +57,12 @@ branch; merging it into `main` is what puts it on the live site.
       prints through it; all three print with DoorDash connected; a real
       shift. If it fails: the two-printer plan below (check the UEWB return
       window first).
+      **Uber Eats**: can't print to the TSP143IV directly (Star entry: "error
+      connecting"; generic entry: gibberish, it sends ESC/POS). Plan: the bridge
+      translates ESC/POS into a picture and prints it in Star's language. Needs
+      two samples from the Pi (detailed log on): an Uber Eats test print, and
+      the kitchen app's Bluetooth Test through the bridge. If going with plan B,
+      pick a printer on DoorDash's, Skip's AND Uber Eats' supported lists.
 - [ ] **Separate printer for DoorDash (and Skip)** (plan B): tested, the Star takes
       only one connection at a time (Bluetooth, network or USB) and DoorDash
       holds it while open, so they can't share it.
