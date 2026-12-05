@@ -126,22 +126,20 @@ export class Receipt {
   }
 
   png() {
+    // 8-bit greyscale (0 black, 255 white): the most widely readable kind of
+    // PNG; still tiny because it's only black and white.
     const width = PAPER_DOTS;
     const height = Math.max(1, this.rows.length);
-    const rowBytes = width / 8;
-    const raw = Buffer.alloc((rowBytes + 1) * height);
+    const raw = Buffer.alloc((width + 1) * height);
     this.rows.forEach((row, y) => {
-      const o = y * (rowBytes + 1);
+      const o = y * (width + 1);
       raw[o] = 0; // no filter
-      for (let x = 0; x < width; x++) {
-        // 1-bit greyscale: 1 = white, so black pixels stay 0
-        if (!row[x]) raw[o + 1 + (x >> 3)] |= 0x80 >> (x & 7);
-      }
+      for (let x = 0; x < width; x++) raw[o + 1 + x] = row[x] ? 0 : 255;
     });
     const ihdr = Buffer.alloc(13);
     ihdr.writeUInt32BE(width, 0);
     ihdr.writeUInt32BE(height, 4);
-    ihdr[8] = 1; // bit depth
+    ihdr[8] = 8; // bit depth
     ihdr[9] = 0; // greyscale
     return Buffer.concat([
       Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),

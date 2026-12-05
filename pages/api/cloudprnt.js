@@ -12,7 +12,7 @@
 // Wrong or missing key: 401, nothing is shown.
 import { FieldValue } from "firebase-admin/firestore";
 import { adminDb, adminSetupProblem } from "../../utils/firebaseAdmin";
-import { keyMatches, MAX_ATTEMPTS } from "../../utils/printerServer";
+import { keyMatches, printerKey, MAX_ATTEMPTS } from "../../utils/printerServer";
 import { ticketPng, ticketText, testPng, testText } from "../../utils/kitchenTicket";
 
 const MEDIA = ["image/png", "text/plain"];
@@ -61,21 +61,63 @@ async function noteStatus(body) {
   });
 }
 
+// Printer activity (kitchen Settings > Printer activity): the last few
+// things the printer asked for and what happened, so problems can be seen
+// without the server logs. Quiet checks with nothing to print aren't logged.
+const LOG_KEEP = 25;
+async function logEvent(entry) {
+  try {
+    const ref = adminDb.collection("settings").doc("printerLog");
+    const snap = await ref.get();
+    const events = snap.exists && Array.isArray(snap.data().events) ? snap.data().events : [];
+    events.unshift({ t: Date.now(), ...entry });
+    await ref.set({ events: events.slice(0, LOG_KEEP) });
+  } catch (e) {
+    console.warn("printer log failed", e?.message);
+  }
+}
+
+// The key from the address. Some printers add their own details to the
+// address with a second "?" (…?key=abc?mac=…), so look for it in the raw URL.
+function givenKey(req) {
+  const q = String(req.query.key || "");
+  if (keyMatches(q)) return q;
+  const m = String(req.url || "").match(/[?&]key=([a-f0-9]{32})/i);
+  return m ? m[1] : q;
+}
+// the printer's own details, wherever it put them
+function param(req, name) {
+  if (req.query[name] != null) return String(req.query[name]);
+  const m = String(req.url || "").match(new RegExp(`[?&]${name}=([^&?]*)`, "i"));
+  return m ? decode(m[1]) : undefined;
+}
+
 export default async function handler(req, res) {
+  let job = null;
   try {
     if (adminSetupProblem()) return res.status(500).end();
-    if (!keyMatches(String(req.query.key || ""))) return res.status(401).end();
+    if (!keyMatches(givenKey(req))) {
+      // only log it when the right key is in there somewhere (a mangled address)
+      const want = printerKey();
+      if (want && String(req.url || "").includes(want)) await logEvent({ what: "refused", method: req.method, url: String(req.url).replace(want, "KEY").slice(0, 200) });
+      return res.status(401).end();
+    }
 
     if (req.method === "POST") {
       await noteStatus(req.body || {});
-      const job = await nextJob();
+      job = await nextJob();
+      if (job) await logEvent({ what: "offered", job: job.id, kind: job.kind, status: decode(req.body?.statusCode) });
       return res.status(200).json(job ? { jobReady: true, mediaTypes: MEDIA, jobToken: job.id } : { jobReady: false });
     }
 
     if (req.method === "GET") {
-      const job = await jobFor(req.query.token, "queued");
-      if (!job) return res.status(404).end();
-      const type = MEDIA.includes(String(req.query.type)) ? String(req.query.type) : "image/png";
+      job = await jobFor(param(req, "token"), "queued");
+      if (!job) {
+        await logEvent({ what: "no-job", method: "GET", token: param(req, "token") || null, type: param(req, "type") || null });
+        return res.status(404).end();
+      }
+      const asked = param(req, "type");
+      const type = MEDIA.includes(String(asked)) ? String(asked) : "image/png";
       let body;
       if (job.kind === "test") {
         body = type === "text/plain" ? Buffer.from(testText(), "utf8") : testPng();
@@ -91,15 +133,17 @@ export default async function handler(req, res) {
             : ticketPng(o.data(), o.id, { copy: job.copy });
       }
       await job.ref.update({ status: "sent", sentAt: FieldValue.serverTimestamp(), attempts: (job.attempts || 0) + 1, type });
+      await logEvent({ what: "sent", job: job.id, kind: job.kind, type, asked: asked || null, bytes: body.length });
       res.setHeader("Content-Type", type);
       res.setHeader("Cache-Control", "no-store");
       return res.status(200).send(body);
     }
 
     if (req.method === "DELETE") {
-      const job = await jobFor(req.query.token, "sent");
+      job = await jobFor(param(req, "token"), "sent");
+      const code = decode(param(req, "code")) || "200 OK";
+      await logEvent({ what: "result", job: job?.id || null, code });
       if (job) {
-        const code = decode(req.query.code) || "200 OK";
         const ok = code.startsWith("2");
         await job.ref.update(
           ok
@@ -114,6 +158,7 @@ export default async function handler(req, res) {
     return res.status(405).end();
   } catch (e) {
     console.error("cloudprnt error", e);
+    await logEvent({ what: "error", method: req.method, job: job?.id || null, error: String(e?.message || e).slice(0, 200) });
     if (!res.headersSent) res.status(500).end();
   }
 }

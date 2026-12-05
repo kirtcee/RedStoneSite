@@ -35,10 +35,11 @@ async function handle(req, res) {
   if (!staff.ok) return reject(res, staff.status, staff.reason);
 
   if (action === "status") {
-    const [settings, statusSnap, queued] = await Promise.all([
+    const [settings, statusSnap, queued, logSnap] = await Promise.all([
       getPrinterSettings(),
       adminDb.collection("settings").doc("printerStatus").get(),
       waiting(),
+      adminDb.collection("settings").doc("printerLog").get(),
     ]);
     const st = statusSnap.exists ? statusSnap.data() : null;
     const key = printerKey();
@@ -55,6 +56,7 @@ async function handle(req, res) {
           }
         : { everSeen: false, online: false },
       queued,
+      activity: logSnap.exists && Array.isArray(logSnap.data().events) ? logSnap.data().events.slice(0, 15) : [],
       setupUrl: key ? `${siteOrigin(req)}/api/cloudprnt?key=${key}` : null,
     });
   }

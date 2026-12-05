@@ -37,6 +37,29 @@ const ago = (ms) => {
   return h < 48 ? `${h} hr ago` : `${Math.round(h / 24)} days ago`;
 };
 
+const clockSec = (ms) =>
+  new Date(ms).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", second: "2-digit", timeZone: "America/Toronto" });
+// one line of Printer activity, in plain words
+function activityText(e) {
+  const what = e.kind === "test" ? "test ticket" : "order ticket";
+  switch (e.what) {
+    case "offered":
+      return `Printer checked in. A ${what} was waiting.`;
+    case "sent":
+      return `Sent the ${what} (${e.type === "text/plain" ? "plain text" : "picture"}, ${Math.round((e.bytes || 0) / 1024)} KB). Printer asked for: ${e.asked || "not given"}.`;
+    case "result":
+      return String(e.code || "").startsWith("2") ? "Printer says: printed OK." : `Printer says it couldn't print: ${e.code}`;
+    case "no-job":
+      return `Printer asked for a ticket that isn't there (token ${e.token || "none"}).`;
+    case "refused":
+      return `Refused a request: the address didn't match (${e.method} ${e.url}).`;
+    case "error":
+      return `Website error (${e.method}): ${e.error}`;
+    default:
+      return e.what;
+  }
+}
+
 function Switch({ on, onChange, label, sub, disabled }) {
   return (
     <button type="button" className={`set-row set-switch${on ? " is-on" : ""}`} onClick={() => onChange(!on)} disabled={disabled} aria-pressed={on}>
@@ -190,6 +213,18 @@ export default function KitchenSettings({ open, onClose, alertsEnabled, onEnable
               <button type="button" className="set-btn" disabled={!!busy} onClick={() => run("clear", () => printerApi("clearQueue"), "Cleared.")}>
                 Clear
               </button>
+            </div>
+          )}
+
+          {info?.activity?.length > 0 && (
+            <div className="set-log">
+              <div className="set-log__title">Printer activity (newest first)</div>
+              {info.activity.map((e, i) => (
+                <div key={i} className={`set-log__row${e.what === "error" || e.what === "refused" || (e.what === "result" && !String(e.code || "").startsWith("2")) ? " is-bad" : ""}`}>
+                  <span className="set-log__time">{clockSec(e.t)}</span>
+                  <span>{activityText(e)}</span>
+                </div>
+              ))}
             </div>
           )}
 
@@ -364,6 +399,11 @@ export default function KitchenSettings({ open, onClose, alertsEnabled, onEnable
           font-size: 14px;
           overflow-wrap: anywhere;
         }
+        .set-log { margin-top: 12px; padding: 12px 14px; border-radius: 18px; background: rgba(0, 0, 0, 0.04); font-size: 15px; }
+        .set-log__title { margin-bottom: 6px; font-weight: 800; }
+        .set-log__row { display: flex; gap: 10px; padding: 4px 0; border-top: 1px solid rgba(0, 0, 0, 0.05); overflow-wrap: anywhere; }
+        .set-log__row.is-bad { color: #9b1c1c; font-weight: 700; }
+        .set-log__time { flex: 0 0 auto; color: #666; font-variant-numeric: tabular-nums; }
         .set-msg { padding: 12px 14px; border-radius: 14px; background: #e7f6ec; color: #135c2f; font-weight: 700; }
         .set-msg--bad { background: #fdeaea; color: #9b1c1c; }
       `}</style>
