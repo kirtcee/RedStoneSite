@@ -167,7 +167,8 @@ export default function KitchenSettings({ open, onClose, alertsEnabled, onEnable
           {state === "offline" && (
             <div className="set-help">
               Check the printer is switched on, has paper, and its internet cable is plugged in. It checks in every few
-              seconds when it's working.
+              seconds when it's working. Another app connected to it by USB (like DoorDash) can also block it: connect
+              that app over the network instead.
             </div>
           )}
 
