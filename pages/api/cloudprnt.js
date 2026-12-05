@@ -26,7 +26,22 @@ const decode = (s) => {
   }
 };
 
+// A ticket handed out but never confirmed (the printer or the kitchen app
+// lost power or connection mid-print) goes back in the queue after this.
+const STUCK_MS = 2 * 60000;
+
+async function recoverStuck() {
+  const snap = await adminDb.collection("printJobs").where("status", "==", "sent").limit(10).get();
+  const now = Date.now();
+  await Promise.all(
+    snap.docs
+      .filter((d) => now - (d.data().sentMs || now) > STUCK_MS)
+      .map((d) => d.ref.update({ status: (d.data().attempts || 0) < MAX_ATTEMPTS ? "queued" : "failed", code: "no answer" }))
+  );
+}
+
 async function nextJob() {
+  await recoverStuck();
   const snap = await adminDb.collection("printJobs").where("status", "==", "queued").limit(20).get();
   const jobs = snap.docs.map((d) => ({ id: d.id, ref: d.ref, ...d.data() }));
   jobs.sort((a, b) => (a.createdMs || 0) - (b.createdMs || 0));
@@ -132,8 +147,27 @@ export default async function handler(req, res) {
             ? Buffer.from(ticketText(o.data(), o.id), "utf8")
             : ticketPng(o.data(), o.id, { copy: job.copy });
       }
-      await job.ref.update({ status: "sent", sentAt: FieldValue.serverTimestamp(), attempts: (job.attempts || 0) + 1, type });
-      await logEvent({ what: "sent", job: job.id, kind: job.kind, type, asked: asked || null, bytes: body.length });
+      // Hand it out only once: if the printer and the kitchen app both ask
+      // for the same ticket, only the first gets it (no double prints).
+      const by = String(param(req, "mac") || "").slice(0, 40);
+      const claimed = await adminDb.runTransaction(async (tx) => {
+        const d = await tx.get(job.ref);
+        if (!d.exists || d.data().status !== "queued") return false;
+        tx.update(job.ref, {
+          status: "sent",
+          sentAt: FieldValue.serverTimestamp(),
+          sentMs: Date.now(),
+          attempts: (d.data().attempts || 0) + 1,
+          type,
+          by,
+        });
+        return true;
+      });
+      if (!claimed) {
+        await logEvent({ what: "taken", job: job.id, by });
+        return res.status(404).end();
+      }
+      await logEvent({ what: "sent", job: job.id, kind: job.kind, type, asked: asked || null, bytes: body.length, by });
       res.setHeader("Content-Type", type);
       res.setHeader("Cache-Control", "no-store");
       return res.status(200).send(body);

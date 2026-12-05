@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A pizza slice with pepperoni, white on the brand red. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- crust -->
+    <path android:fillColor="#FFFFFF" android:pathData="M30,36 Q54,24 78,36 L75,42 Q54,31 33,42 Z" />
+    <!-- slice -->
+    <path android:fillColor="#FFFFFF" android:pathData="M34,44 Q54,34 74,44 L54,84 Z" />
+    <!-- pepperoni -->
+    <path android:fillColor="#B71C1C" android:pathData="M48,50 m-5,0 a5,5 0 1,0 10,0 a5,5 0 1,0 -10,0" />
+    <path android:fillColor="#B71C1C" android:pathData="M61,52 m-4,0 a4,4 0 1,0 8,0 a4,4 0 1,0 -8,0" />
+    <path android:fillColor="#B71C1C" android:pathData="M54,66 m-4,0 a4,4 0 1,0 8,0 a4,4 0 1,0 -8,0" />
+</vector>

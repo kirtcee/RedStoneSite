@@ -14,6 +14,7 @@ import { useEffect, useRef, useState } from "react";
 import { auth } from "../utils/firebaseConfig";
 import KitchenSheet from "./KitchenSheet";
 import { startRing } from "../utils/kitchenSounds";
+import { kitchenApp, appStatus, appPairedPrinters, APP_DOWNLOAD_URL } from "../utils/kitchenApp";
 
 async function printerApi(action, extra = {}) {
   const idToken = await auth.currentUser?.getIdToken();
@@ -46,9 +47,11 @@ function activityText(e) {
     case "offered":
       return `Printer checked in. A ${what} was waiting.`;
     case "sent":
-      return `Sent the ${what} (${e.type === "text/plain" ? "plain text" : "picture"}, ${Math.round((e.bytes || 0) / 1024)} KB). Printer asked for: ${e.asked || "not given"}.`;
+      return `Sent the ${what} to ${String(e.by || "").startsWith("app:") ? "the kitchen tablet (Bluetooth)" : "the printer"} (${e.type === "text/plain" ? "plain text" : "picture"}, ${Math.round((e.bytes || 0) / 1024)} KB).`;
     case "result":
       return String(e.code || "").startsWith("2") ? "Printer says: printed OK." : `Printer says it couldn't print: ${e.code}`;
+    case "taken":
+      return "Another printer took that ticket first (no double print).";
     case "no-job":
       return `Printer asked for a ticket that isn't there (token ${e.token || "none"}).`;
     case "refused":
@@ -81,8 +84,13 @@ export default function KitchenSettings({ open, onClose, alertsEnabled, onEnable
   const [busy, setBusy] = useState(null);
   const [showSetup, setShowSetup] = useState(false);
   const stopTest = useRef(null);
+  // the Android kitchen app (only when this screen runs inside it)
+  const [app, setApp] = useState(null);
+  const [paired, setPaired] = useState(null); // list shown by "Choose printer"
+  const isApp = !!kitchenApp();
 
   const load = async () => {
+    setApp(appStatus());
     try {
       const d = await printerApi("status");
       setInfo(d);
@@ -92,6 +100,18 @@ export default function KitchenSettings({ open, onClose, alertsEnabled, onEnable
       setError(`Couldn't load the printer settings (${e.message}).`);
     }
   };
+  // result of the app's Bluetooth test
+  useEffect(() => {
+    if (!open || !isApp) return undefined;
+    const onApp = (e) => {
+      const t = e.detail?.test;
+      if (t) setNote(t === "ok" ? { ok: true, text: "Bluetooth test printed." } : { ok: false, text: `Bluetooth test didn't print: ${t}` });
+      setApp(appStatus());
+    };
+    window.addEventListener("redstoneapp", onApp);
+    return () => window.removeEventListener("redstoneapp", onApp);
+  }, [open, isApp]);
+
   useEffect(() => {
     if (!open) return undefined;
     load();
@@ -264,6 +284,123 @@ export default function KitchenSettings({ open, onClose, alertsEnabled, onEnable
           )}
         </section>
 
+        {isApp && app ? (
+          <section className="set-sec">
+            <h3>This tablet: Bluetooth printing</h3>
+            <div className="set-group">
+              <Switch
+                on={app.printing}
+                onChange={(v) => {
+                  kitchenApp().setPrinting(v, info?.setupUrl || "");
+                  setTimeout(() => setApp(appStatus()), 300);
+                  if (v && !app.printerAddress) setNote({ ok: false, text: "Now choose the printer below." });
+                }}
+                label="Print tickets from this tablet over Bluetooth"
+                sub="Only turn this on for ONE tablet, the one that stays in the kitchen."
+              />
+              <div className="set-row">
+                <span className="set-row__text">
+                  <span className="set-row__label">Printer: {app.printerName || "none chosen"}</span>
+                  <span className="set-row__sub">
+                    {app.bluetoothAllowed
+                      ? "Pair it first in Android Settings > Connections > Bluetooth."
+                      : "Allow \"Nearby devices\" for this app when Android asks."}
+                  </span>
+                </span>
+                <button type="button" className="set-btn" onClick={() => setPaired(appPairedPrinters())}>
+                  Choose
+                </button>
+              </div>
+              {paired && (
+                <div className="set-pick">
+                  {paired.length === 0 && <div className="set-row__sub">No paired Bluetooth devices found.</div>}
+                  {paired.map((d) => (
+                    <button
+                      key={d.address}
+                      type="button"
+                      className={`set-btn${d.address === app.printerAddress ? " set-btn--main" : ""}`}
+                      onClick={() => {
+                        kitchenApp().choosePrinter(d.address, d.name);
+                        setPaired(null);
+                        setApp(appStatus());
+                        setNote({ ok: true, text: `Printer set: ${d.name}. Tap Bluetooth Test.` });
+                      }}
+                    >
+                      {d.name}
+                    </button>
+                  ))}
+                </div>
+              )}
+              <div className="set-row">
+                <span className="set-row__text">
+                  <span className="set-row__label">Bluetooth Test</span>
+                  <span className="set-row__sub">Prints straight from this tablet, without the internet.</span>
+                </span>
+                <button
+                  type="button"
+                  className="set-btn"
+                  onClick={() => {
+                    const r = kitchenApp().bluetoothTest();
+                    setNote(r === "started" ? { ok: true, text: "Printing a Bluetooth test..." } : { ok: false, text: r });
+                  }}
+                >
+                  Test
+                </button>
+              </div>
+              <div className="set-row">
+                <span className="set-row__text">
+                  <span className="set-row__label">
+                    {app.printing ? `Last check ${ago(app.lastPollMs)}, last ticket printed ${ago(app.lastPrintMs)}` : "Bluetooth printing is off on this tablet"}
+                  </span>
+                  {app.lastError && app.lastErrorMs > app.lastPrintMs && (
+                    <span className="set-row__sub set-bad">
+                      {ago(app.lastErrorMs)}: {app.lastError}
+                    </span>
+                  )}
+                </span>
+              </div>
+              {!app.batteryUnrestricted && (
+                <div className="set-row">
+                  <span className="set-row__text">
+                    <span className="set-row__label">Let the app run all the time</span>
+                    <span className="set-row__sub">So Android never pauses printing to save battery.</span>
+                  </span>
+                  <button type="button" className="set-btn" onClick={() => kitchenApp().askBatteryUnrestricted()}>
+                    Allow
+                  </button>
+                </div>
+              )}
+              <div className="set-row">
+                <span className="set-row__text">
+                  <span className="set-row__label">Kitchen address</span>
+                  <span className="set-row__sub">
+                    {app.siteUrl} (app version {app.version})
+                  </span>
+                </span>
+                <button type="button" className="set-btn" onClick={() => kitchenApp().changeSiteUrl()}>
+                  Change
+                </button>
+              </div>
+            </div>
+          </section>
+        ) : (
+          <section className="set-sec">
+            <h3>Kitchen app (Android)</h3>
+            <div className="set-row set-row--plain">
+              <span className="set-row__text">
+                <span className="set-row__label">Print over Bluetooth with the kitchen app</span>
+                <span className="set-row__sub">
+                  The same kitchen screen as an app, which can print to the Star printer over Bluetooth. Open this on the
+                  kitchen tablet to download and install it.
+                </span>
+              </span>
+              <a className="set-btn" href={APP_DOWNLOAD_URL}>
+                Get the App
+              </a>
+            </div>
+          </section>
+        )}
+
         <section className="set-sec">
           <h3>Sound</h3>
           <div className="set-row set-row--plain">
@@ -405,6 +542,9 @@ export default function KitchenSettings({ open, onClose, alertsEnabled, onEnable
         .set-log__row { display: flex; gap: 10px; padding: 4px 0; border-top: 1px solid rgba(0, 0, 0, 0.05); overflow-wrap: anywhere; }
         .set-log__row.is-bad { color: #9b1c1c; font-weight: 700; }
         .set-log__time { flex: 0 0 auto; color: #666; font-variant-numeric: tabular-nums; }
+        .set-pick { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px 16px; border-bottom: 1px solid rgba(0, 0, 0, 0.06); }
+        :global(.set-bad) { color: #9b1c1c; font-weight: 700; }
+        a.set-btn { text-decoration: none; display: inline-block; }
         .set-msg { padding: 12px 14px; border-radius: 14px; background: #e7f6ec; color: #135c2f; font-weight: 700; }
         .set-msg--bad { background: #fdeaea; color: #9b1c1c; }
       `}</style>

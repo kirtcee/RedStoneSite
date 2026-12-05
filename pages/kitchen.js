@@ -22,6 +22,7 @@ import KitchenSheet from "../components/KitchenSheet";
 import KitchenOrderCard from "../components/KitchenOrderCard";
 import KitchenOrderDetail from "../components/KitchenOrderDetail";
 import KitchenSettings from "../components/KitchenSettings";
+import { kitchenApp, pokeAppPrinter } from "../utils/kitchenApp";
 import { loadRing, startRing } from "../utils/kitchenSounds";
 import { formatScheduleText, orderRef } from "../utils/orderText";
 import { paymentLineFor } from "../utils/orderRules";
@@ -158,6 +159,7 @@ export default function KitchenDashboard() {
     }
     try {
       await staffPost("/api/printer", { action: "print", orderId: order.id });
+      pokeAppPrinter();
       setToast(printerInfo.printer.online ? "Sent to the printer." : "Sent. It prints when the printer is back online.");
     } catch (err) {
       alert(`Couldn't send it to the printer.\n${err.message}`);
@@ -182,7 +184,7 @@ export default function KitchenDashboard() {
   const acceptOrder = (id) =>
     runFor(
       id,
-      () => staffPost("/api/acceptOrder", { orderId: id, adjust: adjusts[id] || 0 }),
+      () => staffPost("/api/acceptOrder", { orderId: id, adjust: adjusts[id] || 0 }).then(pokeAppPrinter),
       "Couldn't accept the order. If it was paid by card, the card may have been declined; call the customer."
     );
   const moveOrderTime = (id, step) =>
@@ -238,6 +240,12 @@ export default function KitchenDashboard() {
       console.error("Could not enable order alerts:", err);
     }
   };
+
+  // In the kitchen app the sound is allowed without a tap: turn it on by itself.
+  useEffect(() => {
+    if (kitchenApp()) enableAlerts();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     if (!printingOrder) return;
