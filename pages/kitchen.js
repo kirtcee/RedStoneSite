@@ -603,6 +603,29 @@ export default function KitchenDashboard() {
           soundOff={!alertsEnabled}
           onEnableSound={enableAlerts}
         />
+        {printerInfo?.failed > 0 && (
+          <div className="printer-strip printer-strip--bad" role="alert">
+            <span>
+              🖨️ {printerInfo.failed} ticket{printerInfo.failed === 1 ? "" : "s"} didn't print. Check the printer (is
+              another app like DoorDash connected to it?), then tap Retry.
+            </span>
+            <button
+              type="button"
+              onClick={async () => {
+                try {
+                  await staffPost("/api/printer", { action: "retryFailed" });
+                  pokeAppPrinter();
+                  setToast("Printing them again.");
+                  loadPrinter();
+                } catch (err) {
+                  alert(`Couldn't retry.\n${err.message}`);
+                }
+              }}
+            >
+              Retry
+            </button>
+          </div>
+        )}
         {printerInfo?.printer?.everSeen && (!printerInfo.printer.online || printerInfo.printer.problem) && (
           <div className="printer-strip" role="alert">
             <span>
@@ -813,6 +836,7 @@ export default function KitchenDashboard() {
           font-weight: 700;
         }
         .printer-strip span { flex: 1; }
+        .printer-strip--bad { background: rgba(211, 47, 47, 0.92); color: #fff; }
         .printer-strip button {
           padding: 6px 14px;
           border: 0;

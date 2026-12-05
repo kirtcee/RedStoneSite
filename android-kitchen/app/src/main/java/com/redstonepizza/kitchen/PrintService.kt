@@ -160,7 +160,7 @@ class PrintService : Service() {
                     error = null
                     break
                 } catch (e: Exception) {
-                    error = e.message ?: e.javaClass.simpleName
+                    error = plainError(e)
                     if (attempt < TRIES) delay(3000L * attempt)
                 }
             }
@@ -172,6 +172,19 @@ class PrintService : Service() {
         if (token.isNotEmpty()) done["token"] = token
         http("DELETE", withParams(base, done), null, null)
         if (error == null) Prefs.notePrinted(this) else Prefs.noteError(this, "Printer: $error")
+    }
+
+    // Star's error, in words staff understand
+    private fun plainError(e: Exception): String {
+        val name = e.javaClass.simpleName
+        val msg = e.message ?: ""
+        return when {
+            name.contains("InUse") || msg.contains("in use", true) || msg.contains("busy", true) ->
+                "Printer busy: another tablet or app (like DoorDash) is holding it."
+            name.contains("NotFound") || name.contains("Communication") ->
+                "Can't connect to the printer over Bluetooth (busy with another app, off, or out of range). $msg".trim()
+            else -> "$name: $msg"
+        }
     }
 
     private fun http(method: String, url: String, body: ByteArray?, type: String?): Pair<Int, ByteArray> {
