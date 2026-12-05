@@ -49,12 +49,15 @@ branch; merging it into `main` is what puts it on the live site.
       Settings > This tablet: choose the paired Star printer, Bluetooth
       Test, turn on "Print tickets from this tablet", tap "Allow" for running
       all the time. Only ONE tablet prints. Test Print, then a test order.
-- [ ] **Separate printer for DoorDash (and Skip)**: DoorDash keeps its
-      Bluetooth connection open and holds the Star printer, so our tickets
-      can't print while it's connected. Try the cheap Bluetooth printer with
-      DoorDash first; if DoorDash won't take it, a printer from DoorDash's
-      supported list (e.g. a used Star TSP143IIIBI). The Star stays for
-      website orders (kitchen app over Bluetooth).
+- [ ] **Separate printer for DoorDash (and Skip)**: tested, the Star takes
+      only one connection at a time (Bluetooth, network or USB) and DoorDash
+      holds it while open, so they can't share it.
+      1. Star TSP143IV UEWB = website orders: kitchen app set to **Network**
+         (192.168.2.151, network cable plugged in).
+      2. Try the cheap Bluetooth printer for DoorDash + Skip (unpair the Star
+         from their tablets).
+      3. If DoorDash won't take it: move the UEWB (has Bluetooth) to DoorDash
+         + Skip and buy a TSP143IV **UE** (network/USB) for website orders.
 - [ ] (older note) **DoorDash and Skip print over Bluetooth, not USB**: an app connected
       by USB holds the printer and our kitchen tickets stop. Unplug the USB
       cable, pair both apps by Bluetooth, keep the printer's network cable in
