@@ -151,12 +151,14 @@ class PrintService : Service() {
             ?: throw Exception("the ticket picture couldn't be read")
 
         // 3. print it (a few tries: DoorDash or Skip may be printing right then)
-        val address = Prefs.printerAddress(this)
-        var error: String? = if (address.isEmpty()) "No Bluetooth printer chosen" else null
+        val (type, address) = Prefs.target(this)
+        var error: String? = if (address.isEmpty()) {
+            if (type == "lan") "No printer IP address set" else "No Bluetooth printer chosen"
+        } else null
         if (error == null) {
             for (attempt in 1..TRIES) {
                 try {
-                    StarBluetooth.printBitmap(this, address, bitmap)
+                    StarBluetooth.printBitmap(this, address, bitmap, type)
                     error = null
                     break
                 } catch (e: Exception) {

@@ -87,6 +87,7 @@ export default function KitchenSettings({ open, onClose, alertsEnabled, onEnable
   // the Android kitchen app (only when this screen runs inside it)
   const [app, setApp] = useState(null);
   const [paired, setPaired] = useState(null); // list shown by "Choose printer"
+  const [ipDraft, setIpDraft] = useState(null); // printer IP being typed (Network)
   const isApp = !!kitchenApp();
 
   const load = async () => {
@@ -286,7 +287,7 @@ export default function KitchenSettings({ open, onClose, alertsEnabled, onEnable
 
         {isApp && app ? (
           <section className="set-sec">
-            <h3>This tablet: Bluetooth printing</h3>
+            <h3>This tablet: printing</h3>
             <div className="set-group">
               <Switch
                 on={app.printing}
@@ -295,9 +296,62 @@ export default function KitchenSettings({ open, onClose, alertsEnabled, onEnable
                   setTimeout(() => setApp(appStatus()), 300);
                   if (v && !app.printerAddress) setNote({ ok: false, text: "Now choose the printer below." });
                 }}
-                label="Print tickets from this tablet over Bluetooth"
+                label="Print tickets from this tablet"
                 sub="Only turn this on for ONE tablet, the one that stays in the kitchen."
               />
+              <div className="set-row">
+                <span className="set-row__text">
+                  <span className="set-row__label">Connect to the printer by</span>
+                  <span className="set-row__sub">
+                    Network lets DoorDash keep Bluetooth for itself. Use the printer's IP address (from its settings page).
+                  </span>
+                </span>
+                <span className="set-seg">
+                  {[
+                    ["bt", "Bluetooth"],
+                    ["lan", "Network"],
+                  ].map(([k, label]) => (
+                    <button
+                      key={k}
+                      type="button"
+                      className={(app.connType || "bt") === k ? "is-on" : ""}
+                      onClick={() => {
+                        kitchenApp().setConnection(k, app.lanIp || "");
+                        setApp(appStatus());
+                      }}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </span>
+              </div>
+              {app.connType === "lan" && (
+                <div className="set-row">
+                  <span className="set-row__text">
+                    <span className="set-row__label">Printer IP address</span>
+                    <input
+                      className="set-input"
+                      inputMode="decimal"
+                      placeholder="192.168.2.151"
+                      value={ipDraft ?? app.lanIp ?? ""}
+                      onChange={(e) => setIpDraft(e.target.value)}
+                    />
+                  </span>
+                  <button
+                    type="button"
+                    className="set-btn"
+                    onClick={() => {
+                      kitchenApp().setConnection("lan", (ipDraft ?? app.lanIp ?? "").trim());
+                      setIpDraft(null);
+                      setApp(appStatus());
+                      setNote({ ok: true, text: "Saved. Tap Test below." });
+                    }}
+                  >
+                    Save
+                  </button>
+                </div>
+              )}
+              {app.connType !== "lan" && (
               <div className="set-row">
                 <span className="set-row__text">
                   <span className="set-row__label">Printer: {app.printerName || "none chosen"}</span>
@@ -311,7 +365,8 @@ export default function KitchenSettings({ open, onClose, alertsEnabled, onEnable
                   Choose
                 </button>
               </div>
-              {paired && (
+              )}
+              {app.connType !== "lan" && paired && (
                 <div className="set-pick">
                   {paired.length === 0 && <div className="set-row__sub">No paired Bluetooth devices found.</div>}
                   {paired.map((d) => (
@@ -333,8 +388,8 @@ export default function KitchenSettings({ open, onClose, alertsEnabled, onEnable
               )}
               <div className="set-row">
                 <span className="set-row__text">
-                  <span className="set-row__label">Bluetooth Test</span>
-                  <span className="set-row__sub">Prints straight from this tablet, without the internet.</span>
+                  <span className="set-row__label">{app.connType === "lan" ? "Network Test" : "Bluetooth Test"}</span>
+                  <span className="set-row__sub">Prints straight from this tablet, without the website.</span>
                 </span>
                 <button
                   type="button"
@@ -542,6 +597,15 @@ export default function KitchenSettings({ open, onClose, alertsEnabled, onEnable
         .set-log__row { display: flex; gap: 10px; padding: 4px 0; border-top: 1px solid rgba(0, 0, 0, 0.05); overflow-wrap: anywhere; }
         .set-log__row.is-bad { color: #9b1c1c; font-weight: 700; }
         .set-log__time { flex: 0 0 auto; color: #666; font-variant-numeric: tabular-nums; }
+        .set-input {
+          margin-top: 6px;
+          padding: 10px 14px;
+          border: 1px solid rgba(0, 0, 0, 0.2);
+          border-radius: 999px;
+          font: inherit;
+          font-size: 18px;
+          max-width: 260px;
+        }
         .set-pick { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px 16px; border-bottom: 1px solid rgba(0, 0, 0, 0.06); }
         :global(.set-bad) { color: #9b1c1c; font-weight: 700; }
         a.set-btn { text-decoration: none; display: inline-block; }

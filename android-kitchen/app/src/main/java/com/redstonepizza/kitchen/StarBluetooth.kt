@@ -49,9 +49,12 @@ object StarBluetooth {
         return out
     }
 
-    suspend fun printBitmap(c: Context, address: String, bitmap: Bitmap) {
+    // type "bt" = Bluetooth (address = the printer's Bluetooth address),
+    // "lan" = network (address = the printer's IP address, e.g. 192.168.2.151)
+    suspend fun printBitmap(c: Context, address: String, bitmap: Bitmap, type: String = "bt") {
         lock.withLock {
-            val printer = StarPrinter(StarConnectionSettings(InterfaceType.Bluetooth, address, false), c)
+            val iface = if (type == "lan") InterfaceType.Lan else InterfaceType.Bluetooth
+            val printer = StarPrinter(StarConnectionSettings(iface, address, false), c)
             val commands = StarXpandCommandBuilder()
                 .addDocument(
                     DocumentBuilder().addPrinter(

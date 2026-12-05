@@ -24,6 +24,15 @@ object Prefs {
     fun setPrinter(c: Context, address: String, name: String) =
         sp(c).edit().putString("printerAddress", address).putString("printerName", name).apply()
 
+    // how the tablet reaches the printer: "bt" (Bluetooth) or "lan" (network, by IP address)
+    fun connType(c: Context): String = sp(c).getString("connType", "bt") ?: "bt"
+    fun lanIp(c: Context): String = sp(c).getString("lanIp", "") ?: ""
+    fun setConnection(c: Context, type: String, ip: String) =
+        sp(c).edit().putString("connType", if (type == "lan") "lan" else "bt").putString("lanIp", ip.trim()).apply()
+    // what to connect to, for Star's library
+    fun target(c: Context): Pair<String, String> =
+        if (connType(c) == "lan") "lan" to lanIp(c) else "bt" to printerAddress(c)
+
     // last things that happened (shown in kitchen Settings)
     fun lastPollMs(c: Context): Long = sp(c).getLong("lastPollMs", 0)
     fun lastPrintMs(c: Context): Long = sp(c).getLong("lastPrintMs", 0)

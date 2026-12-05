@@ -179,6 +179,8 @@ class MainActivity : Activity() {
                 .put("printUrlSet", Prefs.printUrl(c).isNotEmpty())
                 .put("printerAddress", Prefs.printerAddress(c))
                 .put("printerName", Prefs.printerName(c))
+                .put("connType", Prefs.connType(c))
+                .put("lanIp", Prefs.lanIp(c))
                 .put("bluetoothAllowed", StarBluetooth.hasPermission(c))
                 .put("batteryUnrestricted", pm.isIgnoringBatteryOptimizations(packageName))
                 .put("lastPollMs", Prefs.lastPollMs(c))
@@ -214,16 +216,21 @@ class MainActivity : Activity() {
             }
         }
 
+        // "bt" or "lan" (+ the printer's IP address for "lan")
+        @JavascriptInterface fun setConnection(type: String, ip: String) {
+            Prefs.setConnection(this@MainActivity, type, ip)
+        }
+
         @JavascriptInterface fun pokePrinter() = PrintService.pokeNow(this@MainActivity)
 
         // prints a test straight from the tablet (no internet), to check Bluetooth
         @JavascriptInterface fun bluetoothTest(): String {
             val c = this@MainActivity
-            val address = Prefs.printerAddress(c)
-            if (address.isEmpty()) return "Choose a printer first."
+            val (type, address) = Prefs.target(c)
+            if (address.isEmpty()) return if (type == "lan") "Enter the printer's IP address first." else "Choose a printer first."
             scope.launch(Dispatchers.IO) {
                 try {
-                    StarBluetooth.printBitmap(c, address, StarBluetooth.testBitmap())
+                    StarBluetooth.printBitmap(c, address, StarBluetooth.testBitmap(), type)
                     Prefs.notePrinted(c)
                     js("window.dispatchEvent(new CustomEvent('redstoneapp', {detail: {test: 'ok'}}))")
                 } catch (e: Exception) {
