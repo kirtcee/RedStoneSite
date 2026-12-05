@@ -42,11 +42,13 @@ branch; merging it into `main` is what puts it on the live site.
 - [ ] UPS battery backup (skipped for now; moved to Later).
 - [x] Portable card machine: already have one.
 - [x] Automatic printing built (Star CloudPRNT): tickets print on Accept.
-- [ ] **DoorDash (and later Uber Eats / Skip) print over the network, not
-      USB**: an app connected by USB holds the printer and our tickets stop.
-      In the DoorDash app add the printer as a network printer
-      (192.168.2.151), unplug the USB cable, test both. In the Bell router,
-      reserve that IP for the printer so it never changes.
+- [ ] **DoorDash and Skip print over Bluetooth, not USB**: an app connected
+      by USB holds the printer and our kitchen tickets stop. Unplug the USB
+      cable, pair both apps by Bluetooth, keep the printer's network cable in
+      (our tickets come that way). Test: DoorDash, Skip, then kitchen Test
+      Print with both apps open. If ours stalls, check Settings > Printer
+      activity (Star "Auto Connection" Bluetooth setting is the next suspect).
+      In the Bell router, reserve 192.168.2.151 for the printer.
 - [ ] **Set up the Star printer**: kitchen ☰ > Settings > Printer setup (one
       time). Open the kitchen on the address that stays the same (the
       `mac-handoff` branch link in Vercel, not a one-off deploy link), copy the
