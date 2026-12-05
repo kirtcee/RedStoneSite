@@ -16,6 +16,7 @@
 // the order sound has been turned on), so it gets noticed from across the
 // kitchen. Battery level isn't available on iPhone/iPad Safari, so that
 // check only works on Android tablets / Chrome; the banner says so once.
+import { kitchenApp } from "../utils/kitchenApp";
 import { useEffect, useRef, useState } from "react";
 
 const SERVER_GRACE_MS = 20000; // how long "not connected" may last before alerting
@@ -137,7 +138,8 @@ export default function KitchenHealth({ ordersError, fromCacheSince, alertsEnabl
       action: { label: "Tap to Turn Back On", onClick: onEnableAlerts },
     });
   }
-  if (wakeLock === "unsupported" || wakeLock === "failed") {
+  // (the Android kitchen app keeps the screen on itself)
+  if ((wakeLock === "unsupported" || wakeLock === "failed") && !kitchenApp()) {
     issues.push({
       level: "amber",
       text: "This screen may turn off by itself. Set the device's Auto-Lock / Screen timeout to Never.",

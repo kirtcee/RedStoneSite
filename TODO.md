@@ -42,6 +42,13 @@ branch; merging it into `main` is what puts it on the live site.
 - [ ] UPS battery backup (skipped for now; moved to Later).
 - [x] Portable card machine: already have one.
 - [x] Automatic printing built (Star CloudPRNT): tickets print on Accept.
+- [ ] **Kitchen app (Android, Bluetooth printing)**: on the kitchen tablet
+      download https://github.com/kirtcee/RedStoneSite/releases/download/kitchen-app/RedStoneKitchen.apk
+      and install it (allow installing from Chrome once). First start: the
+      kitchen address (mac-handoff branch link + /kitchen). Then ☰ >
+      Settings > This tablet: choose the paired Star printer, Bluetooth
+      Test, turn on "Print tickets from this tablet", tap "Allow" for running
+      all the time. Only ONE tablet prints. Test Print, then a test order.
 - [ ] **DoorDash and Skip print over Bluetooth, not USB**: an app connected
       by USB holds the printer and our kitchen tickets stop. Unplug the USB
       cable, pair both apps by Bluetooth, keep the printer's network cable in
@@ -101,9 +108,11 @@ Domains → DNS, find the email records (MX / TXT) — **never touch those**.
 6. [ ] **Domain everywhere else**: Google Maps browser key website list
        (`https://redstonepizza.net/*`, `https://www.redstonepizza.net/*`);
        Firebase → Authentication → Settings → Authorized domains.
-7. [ ] **Printer address**: open the kitchen on redstonepizza.net, ☰ >
-       Settings > Printer setup, and put that new Server URL into the
-       printer (it still points at the preview link). Test Print.
+7. [ ] **Kitchen app and printer address**: in the kitchen app ☰ > Settings
+       > Kitchen address > Change to https://redstonepizza.net/kitchen, log
+       in, then turn "Print tickets from this tablet" off and on again (it
+       picks up the new print address). If the printer's own CloudPRNT is
+       used too, put the new Server URL into the printer. Test Print.
 8. [ ] **Real order with your own card**, check it reaches the kitchen,
        printer and email, then cancel/refund it from the kitchen screen.
 9. [ ] **Delete test orders** from before launch (Claude can help).
