@@ -36,7 +36,7 @@ import time
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-VERSION = "0.1.2"
+VERSION = "0.1.3"
 CONFIG_PATH = os.environ.get("BRIDGE_CONFIG", "/etc/redstone-bridge.json")
 DEFAULTS = {
     # the name tablets see: starts like the real Star's (TSP100IV-C0058) so apps
@@ -88,7 +88,7 @@ class Config:
 class Events:
     """The last few hundred things that happened, for the web page."""
 
-    def __init__(self, keep=300):
+    def __init__(self, keep=600):
         self.items = collections.deque(maxlen=keep)
         self.lock = threading.Lock()
 
@@ -157,6 +157,18 @@ class Arbiter:
 
 
 # ---------------------------------------------------------------- one tablet
+def is_status(pkt):
+    """A Star "automatic status" packet (the printer's paper / cover / error
+    report). Its first byte says how long it is: 0x2f -> 15 bytes."""
+    if not pkt:
+        return False
+    h = pkt[0]
+    if (h & 0x91) != 0x01:
+        return False
+    size = ((h >> 1) & 0x07) | ((h >> 2) & 0x08)
+    return len(pkt) == size
+
+
 class Client:
     """One Bluetooth connection, as a raw file descriptor (what BlueZ gives us)."""
 
@@ -168,6 +180,7 @@ class Client:
         self.since = time.time()
         self.jobs = 0
         self.bytes_in = 0
+        self.last_status = None  # last status we passed on (copies aren't repeated)
 
     def recv(self, timeout=0.5):
         r, _, _ = select.select([self.fd], [], [], timeout)
@@ -202,7 +215,32 @@ class Bridge:
         self.clock = threading.Lock()
         self.last_status = b""  # the printer's last answer nobody was waiting for
 
-    # replies from the printer go to whoever has the printer right now
+    # After a tablet sends something, pass the printer's answer back to it.
+    # Over USB this Star repeats its status every time it's read, so only read
+    # for a moment after each send, and don't pass on repeated status copies
+    # (a flood of them buries the real answer and the app gives up).
+    def forward_replies(self, client, sent=b"", window_s=0.6):
+        # a short message (a question, not a ticket) or Star's "send me your
+        # status" (ESC ACK SOH) always gets one status back, even if unchanged
+        asked = len(sent) <= 32 or b"\x1b\x06\x01" in sent
+        dups = 0
+        for pkt in self.printer.read_replies(window_s):
+            if is_status(pkt):
+                if asked:
+                    asked = False  # answer this one, then skip repeats
+                elif pkt == client.last_status:
+                    dups += 1
+                    if dups >= 2:
+                        break  # nothing new to say
+                    continue
+                client.last_status = pkt
+            try:
+                client.send(pkt)
+            except OSError:
+                return
+            self.events.add(client.name, "printer answered", pkt, self.config["detailed_log"])
+
+    # (older path, kept for tests) a reply goes to whoever has the printer
     def on_printer_reply(self, data):
         owner = self.arbiter.current()
         if owner is not None and not owner.closed:
@@ -236,8 +274,11 @@ class Bridge:
                     busy = True
                     client.jobs += 1
                     self.events.add(client.name, "printing", data, self.config["detailed_log"])
+                elif self.config["detailed_log"]:
+                    self.events.add(client.name, "sent", data, True)
                 try:
                     self.printer.write(data)
+                    self.forward_replies(client, data)
                 except Exception as e:
                     self.events.add(client.name, f"printer error: {e}")
                 self.arbiter.touch(client)
@@ -271,7 +312,9 @@ class UsbPrinter:
         self.on_reply = on_reply
         self.dev = self.ep_out = self.ep_in = None
         self.name = ""
+        self.status = b""
         self.wlock = threading.Lock()
+        self.rlock = threading.Lock()
 
     @property
     def connected(self):
@@ -331,8 +374,25 @@ class UsbPrinter:
                 self._drop(str(e))
                 raise
 
+    def read_replies(self, window_s):
+        """the printer's answers for the next window_s seconds (one packet at a time)"""
+        if self.ep_in is None:
+            return
+        deadline = time.monotonic() + window_s
+        with self.rlock:
+            while time.monotonic() < deadline:
+                try:
+                    data = bytes(self.ep_in.read(512, timeout=100))
+                except Exception as e:
+                    if "timeout" in str(e).lower() or "timed out" in str(e).lower():
+                        continue
+                    self._drop(str(e))
+                    return
+                if data:
+                    yield data
+
     def run(self):
-        """connect / read answers, forever"""
+        """keep the USB connection up; check the printer's status now and then"""
         while True:
             if not self.connected:
                 try:
@@ -343,18 +403,13 @@ class UsbPrinter:
                     log.warning("USB connect failed: %s", e)
                     time.sleep(3)
                     continue
-            if self.ep_in is None:
-                time.sleep(0.5)
-                continue
+            time.sleep(5)
             try:
-                data = bytes(self.ep_in.read(512, timeout=200))
-                if data:
-                    self.on_reply(data)
-            except Exception as e:
-                if "timeout" in str(e).lower() or "timed out" in str(e).lower():
-                    continue
-                self._drop(str(e))
-                time.sleep(1)
+                for pkt in self.read_replies(0.2):
+                    self.status = pkt
+                    break
+            except Exception:
+                pass
 
 
 # ---------------------------------------------------------------- Bluetooth (BlueZ over D-Bus)
