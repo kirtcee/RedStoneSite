@@ -38,7 +38,9 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 VERSION = "0.1.0"
 CONFIG_PATH = os.environ.get("BRIDGE_CONFIG", "/etc/redstone-bridge.json")
 DEFAULTS = {
-    "bt_name": "Star Micronics",  # the name tablets see; copy the real printer's
+    # the name tablets see: starts like the real Star's (TSP100IV-C0058) so apps
+    # treat it as a Star; if an app won't accept it, use the exact real name
+    "bt_name": "TSP100IV-Bridge",
     "pairing": True,  # let new tablets find and pair with the bridge
     "idle_release_s": 1.0,  # quiet time before the next app gets the printer
     "lock_wait_s": 120,  # how long an app waits for its turn

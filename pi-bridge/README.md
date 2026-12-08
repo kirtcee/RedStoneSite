@@ -53,8 +53,9 @@ write orders down) and tell Claude what the status page showed.
 5. **Open the status page** in a browser (Mac or tablet):
    `http://redstone-bridge.local` or the address the installer showed.
    It should say the printer is connected.
-6. **Set the Bluetooth name** on the status page to the same name the Star
-   had in Android's Bluetooth list (DoorDash recognizes printers by name). Save.
+6. The bridge starts as **TSP100IV-Bridge** (the real Star is TSP100IV-C0058).
+   If DoorDash doesn't accept it, change the name on the status page to
+   exactly `TSP100IV-C0058` and save.
 7. **DoorDash tablet**: Android Bluetooth > pair with that name. In DoorDash's
    printer settings, choose it and do a **test print**.
 8. **Skip**: the same.
