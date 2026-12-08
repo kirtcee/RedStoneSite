@@ -38,7 +38,7 @@ import urllib.parse
 import escpos
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-VERSION = "0.3.1"
+VERSION = "0.3.2"
 CONFIG_PATH = os.environ.get("BRIDGE_CONFIG", "/etc/redstone-bridge.json")
 DEFAULTS = {
     # the name tablets see: starts like the real Star's (TSP100IV-C0058) so apps
@@ -216,6 +216,9 @@ class Client:
                 pass
 
 
+REPLY_DELAY_S = 0.04  # how long the real TM-m30III took to answer
+
+
 def epson_mode(config):
     m = str(config["mode"]).lower()
     if m in ("epson", "star"):
@@ -301,7 +304,22 @@ class Bridge:
             client.bytes_in += len(data)
             self.events.add(client.name, "sent (Epson)", data, detailed)
             answers, pages = tr.feed(data)
+            # Answer like the real printer: after a short pause, and together
+            # with the answers to anything else the app sent meanwhile
+            # (it answered "14 00 00 0f 16" in one go, ~50 ms later).
             if answers:
+                deadline = time.monotonic() + REPLY_DELAY_S
+                while (left := deadline - time.monotonic()) > 0:
+                    more = client.recv(left)
+                    if more is None:
+                        break
+                    if not more:
+                        break
+                    client.bytes_in += len(more)
+                    self.events.add(client.name, "sent (Epson)", more, detailed)
+                    a2, p2 = tr.feed(more)
+                    answers += a2
+                    pages += p2
                 client.send(answers)
                 self.events.add(client.name, "we answered", answers, detailed)
             for page in pages:
