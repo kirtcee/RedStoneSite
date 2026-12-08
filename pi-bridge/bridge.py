@@ -36,13 +36,18 @@ import time
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-VERSION = "0.1.1"
+VERSION = "0.1.2"
 CONFIG_PATH = os.environ.get("BRIDGE_CONFIG", "/etc/redstone-bridge.json")
 DEFAULTS = {
     # the name tablets see: starts like the real Star's (TSP100IV-C0058) so apps
     # treat it as a Star; if an app won't accept it, use the exact real name
     "bt_name": "TSP100IV-Bridge",
     "pairing": True,  # let new tablets find and pair with the bridge
+    # how pairing works. "DisplayYesNo": Android shows a 6-digit code and a
+    # Pair button (the bridge accepts it by itself). This gives a "secure"
+    # pairing, which Android needs before apps may open a printer connection.
+    # ("NoInputNoOutput" pairs with no code, but apps then can't connect.)
+    "pairing_mode": "DisplayYesNo",
     "idle_release_s": 1.0,  # quiet time before the next app gets the printer
     "lock_wait_s": 120,  # how long an app waits for its turn
     "detailed_log": False,  # log the first bytes of everything (test prints only!)
@@ -454,7 +459,7 @@ def run_bluetooth(bridge, config, events):
         },
     )
     am = dbus.Interface(bus.get_object("org.bluez", "/org/bluez"), "org.bluez.AgentManager1")
-    am.RegisterAgent(agent, "NoInputNoOutput")
+    am.RegisterAgent(agent, str(config["pairing_mode"]))
     am.RequestDefaultAgent(agent)
     apply_adapter_settings(bus, config, events)
     events.add("Bluetooth", f'ready as "{config["bt_name"]}"')
@@ -479,6 +484,18 @@ def apply_adapter_settings(bus, config, events):
             props.Set("org.bluez.Adapter1", "Pairable", bool(config["pairing"]))
     except Exception as e:
         events.add("Bluetooth", f"couldn't apply settings: {e}")
+
+
+def forget_paired(events):
+    """remove every paired tablet (they then pair again from scratch)"""
+    try:
+        out = subprocess.run(["bluetoothctl", "devices", "Paired"], capture_output=True, text=True, timeout=10).stdout
+        macs = [line.split()[1] for line in out.splitlines() if line.startswith("Device ")]
+        for mac in macs:
+            subprocess.run(["bluetoothctl", "remove", mac], capture_output=True, text=True, timeout=10)
+        events.add("Bluetooth", f"forgot {len(macs)} paired tablet(s); pair them again")
+    except Exception as e:
+        events.add("Bluetooth", f"couldn't forget paired tablets: {e}")
 
 
 def set_bt_name_and_pairing(config, events):
@@ -522,6 +539,9 @@ label{{display:block;margin:8px 0}}
 <label><input type="checkbox" name="pairing" {pairing_checked}> Let new tablets pair</label>
 <label><input type="checkbox" name="detailed_log" {detailed_checked}> Detailed log (only for test prints: it records ticket contents)</label>
 <button type="submit">Save</button>
+</form>
+<form method="post" action="/forget" onsubmit="return confirm('Forget all paired tablets? They will need to pair again.')">
+<button type="submit" style="background:#c62828">Forget paired tablets</button>
 </form></div>
 <div class="card"><h2>Activity (newest first)</h2>
 <table>{rows}</table>
@@ -591,6 +611,12 @@ def make_handler(bridge, config, events, printer, started):
             )
 
         def do_POST(self):
+            if self.path.startswith("/forget"):
+                forget_paired(events)
+                self.send_response(303)
+                self.send_header("Location", "/")
+                self.end_headers()
+                return
             if not self.path.startswith("/settings"):
                 return self._send(404, "not found")
             n = int(self.headers.get("Content-Length") or 0)
