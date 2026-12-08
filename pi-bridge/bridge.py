@@ -38,7 +38,7 @@ import urllib.parse
 import escpos
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-VERSION = "0.3.2"
+VERSION = "0.3.3"
 CONFIG_PATH = os.environ.get("BRIDGE_CONFIG", "/etc/redstone-bridge.json")
 DEFAULTS = {
     # the name tablets see: starts like the real Star's (TSP100IV-C0058) so apps
@@ -236,6 +236,70 @@ class Bridge:
         self.clients = []
         self.clock = threading.Lock()
         self.last_status = b""  # the printer's last answer nobody was waiting for
+        # copy mode: a connection to the real printer, opened ahead of time so
+        # the tablet never waits for it (DoorDash gives up after ~3 seconds)
+        self.relay_sock = None
+        self.relay_lock = threading.Lock()
+        self.relay_busy = False
+        threading.Thread(target=self.relay_keeper, daemon=True).start()
+
+    @staticmethod
+    def drop(sock):
+        # shutdown first: a plain close() leaves the link open while another
+        # thread is still waiting on it, and then the printer says "busy"
+        try:
+            sock.shutdown(2)
+        except OSError:
+            pass
+        try:
+            sock.close()
+        except OSError:
+            pass
+
+    def relay_keeper(self):
+        import socket
+        wait = 0
+        while True:
+            time.sleep(1)
+            mac = str(self.config["relay_mac"]).strip()
+            with self.relay_lock:
+                if not mac:
+                    if self.relay_sock:
+                        self.drop(self.relay_sock)
+                        self.relay_sock = None
+                    wait = 0
+                    continue
+                if self.relay_busy:
+                    continue
+                if self.relay_sock:
+                    # the printer hung up while idle? (readable + empty = closed)
+                    try:
+                        r, _, _ = select.select([self.relay_sock], [], [], 0)
+                        if r and not self.relay_sock.recv(4096, socket.MSG_DONTWAIT):
+                            raise OSError("closed")
+                    except OSError:
+                        self.drop(self.relay_sock)
+                        self.relay_sock = None
+                    continue
+            if wait > 0:
+                wait -= 1
+                continue
+            sock = socket.socket(socket.AF_BLUETOOTH, socket.SOCK_STREAM, socket.BTPROTO_RFCOMM)
+            sock.settimeout(15)
+            try:
+                sock.connect((mac, int(self.config["relay_channel"])))
+                sock.settimeout(None)
+            except OSError as e:
+                self.drop(sock)
+                self.events.add("Bridge", f"copy mode: can't reach the real printer {mac} yet ({e}), trying again in 10 seconds")
+                wait = 10
+                continue
+            with self.relay_lock:
+                if self.relay_sock or self.relay_busy or str(self.config["relay_mac"]).strip() != mac:
+                    self.drop(sock)
+                else:
+                    self.relay_sock = sock
+                    self.events.add("Bridge", f"copy mode: connected to the real printer {mac}, ready for a tablet")
 
     # After a tablet sends something, pass the printer's answer back to it.
     # Over USB this Star repeats its status every time it's read, so only read
@@ -334,44 +398,59 @@ class Bridge:
         import socket
 
         mac = str(self.config["relay_mac"]).strip()
-        real = socket.socket(socket.AF_BLUETOOTH, socket.SOCK_STREAM, socket.BTPROTO_RFCOMM)
-        real.settimeout(15)
+        with self.relay_lock:
+            real, self.relay_sock = self.relay_sock, None
+            self.relay_busy = True
         try:
-            real.connect((mac, int(self.config["relay_channel"])))
-        except OSError as e:
-            self.events.add(client.name, f"copy mode: couldn't connect to the printer {mac} ({e})")
-            real.close()
-            return
-        real.settimeout(None)
-        self.events.add(client.name, f"copy mode: connected to the real printer {mac}")
-        stop = threading.Event()
+            if real is None:
+                # not ready yet: connect now (the tablet may give up meanwhile)
+                real = socket.socket(socket.AF_BLUETOOTH, socket.SOCK_STREAM, socket.BTPROTO_RFCOMM)
+                real.settimeout(15)
+                try:
+                    real.connect((mac, int(self.config["relay_channel"])))
+                except OSError as e:
+                    self.events.add(client.name, f"copy mode: couldn't connect to the printer {mac} ({e})")
+                    self.drop(real)
+                    return
+                real.settimeout(None)
+            self.events.add(client.name, f"copy mode: talking to the real printer {mac}")
+            stop = threading.Event()
 
-        def printer_to_tablet():
+            def printer_to_tablet():
+                try:
+                    while not stop.is_set():
+                        r, _, _ = select.select([real], [], [], 0.5)
+                        if not r:
+                            continue
+                        data = real.recv(4096)
+                        if not data:
+                            self.events.add(client.name, "copy mode: the real printer hung up")
+                            break
+                        client.send(data)
+                        self.events.add(client.name, "REAL PRINTER answered", data, True)
+                except OSError:
+                    pass
+                stop.set()
+
+            t = threading.Thread(target=printer_to_tablet, daemon=True)
+            t.start()
             try:
                 while not stop.is_set():
-                    data = real.recv(4096)
+                    data = client.recv(0.5)
+                    if data is None:
+                        continue
                     if not data:
                         break
-                    client.send(data)
-                    self.events.add(client.name, "REAL PRINTER answered", data, True)
-            except OSError:
-                pass
-            stop.set()
-
-        threading.Thread(target=printer_to_tablet, daemon=True).start()
-        try:
-            while not stop.is_set():
-                data = client.recv(0.5)
-                if data is None:
-                    continue
-                if not data:
-                    break
-                client.bytes_in += len(data)
-                self.events.add(client.name, "app sent", data, True)
-                real.sendall(data)
+                    client.bytes_in += len(data)
+                    self.events.add(client.name, "app sent", data, True)
+                    real.sendall(data)
+            finally:
+                stop.set()
+                t.join(2)
+                self.drop(real)
         finally:
-            stop.set()
-            real.close()
+            with self.relay_lock:
+                self.relay_busy = False
 
     def serve_client(self, client):
         with self.clock:
@@ -795,6 +874,14 @@ def scan_nearby(events):
         SCAN["running"] = False
 
 
+def paired_macs():
+    try:
+        out = subprocess.run(["bluetoothctl", "devices", "Paired"], capture_output=True, text=True, timeout=10).stdout
+    except Exception:
+        return []
+    return [ln.split()[1] for ln in out.splitlines() if ln.startswith("Device ") and len(ln.split()) > 1]
+
+
 def start_copying(config, events, mac):
     """pair with the real printer and send everything to it"""
     events.add("Bluetooth", f"pairing with the real printer {mac} (PIN {config['pin']})...")
@@ -899,6 +986,9 @@ def make_handler(bridge, config, events, printer, started):
                     ("Bridge log", ["journalctl", "-u", "redstone-bridge", "-n", "60", "--no-pager"]),
                     ("Paired tablets", ["bluetoothctl", "devices", "Paired"]),
                     ("Bluetooth adapter", ["bluetoothctl", "show"]),
+                ) + tuple(
+                    (f"Device {m}", ["bluetoothctl", "info", m])
+                    for m in paired_macs()
                 ):
                     try:
                         r = subprocess.run(cmd, capture_output=True, text=True, timeout=10)
