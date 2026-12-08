@@ -34,9 +34,11 @@ import subprocess
 import threading
 import time
 import urllib.parse
+
+import escpos
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-VERSION = "0.1.4"
+VERSION = "0.2.0"
 CONFIG_PATH = os.environ.get("BRIDGE_CONFIG", "/etc/redstone-bridge.json")
 DEFAULTS = {
     # the name tablets see: starts like the real Star's (TSP100IV-C0058) so apps
@@ -48,6 +50,10 @@ DEFAULTS = {
     # pairing, which Android needs before apps may open a printer connection.
     # ("NoInputNoOutput" pairs with no code, but apps then can't connect.)
     "pairing_mode": "DisplayYesNo",
+    # "auto": a Star-like name (TSP..., Star...) passes Star's language straight
+    # through; any other name (e.g. TM-m30III) = Epson mode: answer the apps'
+    # Epson questions and translate their tickets into pictures for the Star.
+    "mode": "auto",
     "idle_release_s": 1.0,  # quiet time before the next app gets the printer
     "lock_wait_s": 120,  # how long an app waits for its turn
     "detailed_log": False,  # log the first bytes of everything (test prints only!)
@@ -205,6 +211,14 @@ class Client:
                 pass
 
 
+def epson_mode(config):
+    m = str(config["mode"]).lower()
+    if m in ("epson", "star"):
+        return m == "epson"
+    name = str(config["bt_name"]).lower()
+    return not (name.startswith("tsp") or name.startswith("star"))
+
+
 class Bridge:
     def __init__(self, config, printer, events):
         self.config = config
@@ -252,10 +266,62 @@ class Bridge:
                 pass
         self.last_status = data[-64:]
 
+    def print_page(self, who, rows):
+        """a translated ticket -> the Star (waits its turn like everyone else)"""
+        me = Client(-1, f"{who} (translated)")
+        if not self.arbiter.acquire(me, self.config["lock_wait_s"]):
+            self.events.add(who, "translated ticket: printer busy too long, dropped")
+            return
+        try:
+            self.printer.write(escpos.star_page(rows))
+            self.events.add(who, f"printed a translated ticket ({len(rows)} dot rows)")
+        except Exception as e:
+            self.events.add(who, f"printer error: {e}")
+        finally:
+            self.arbiter.release(me)
+
+    def serve_epson(self, client):
+        """Epson mode: answer the app ourselves, translate its tickets"""
+        detailed = self.config["detailed_log"]
+        tr = escpos.EpsonTranslator(lambda what, data=b"": self.events.add(client.name, what, data, detailed))
+        while True:
+            data = client.recv(0.5)
+            if data is None:
+                page = tr.take_page_if_idle()
+                if page:
+                    self.print_page(client.name, page)
+                continue
+            if not data:
+                break
+            client.bytes_in += len(data)
+            self.events.add(client.name, "sent (Epson)", data, detailed)
+            answers, pages = tr.feed(data)
+            if answers:
+                client.send(answers)
+                self.events.add(client.name, "we answered", answers, detailed)
+            for page in pages:
+                client.jobs += 1
+                self.print_page(client.name, page)
+        page = tr._flush_page()  # it hung up with something unprinted
+        if page:
+            self.print_page(client.name, page)
+
     def serve_client(self, client):
         with self.clock:
             self.clients.append(client)
-        self.events.add(client.name, "connected")
+        self.events.add(client.name, "connected" + (" (Epson mode)" if epson_mode(self.config) else ""))
+        if epson_mode(self.config):
+            try:
+                self.serve_epson(client)
+            except OSError as e:
+                self.events.add(client.name, f"connection ended after {client.bytes_in} bytes ({e})")
+            finally:
+                client.close()
+                with self.clock:
+                    if client in self.clients:
+                        self.clients.remove(client)
+                self.events.add(client.name, "disconnected")
+            return
         busy = False
         try:
             while True:
@@ -797,6 +863,25 @@ def make_handler(bridge, config, events, printer, started):
 
 
 # ---------------------------------------------------------------- start
+def ensure_packages(events):
+    """Epson mode draws text with Pillow and DejaVu fonts; install them once if missing"""
+    try:
+        import PIL  # noqa: F401
+
+        if os.path.exists("/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf"):
+            return
+    except ImportError:
+        pass
+    events.add("Bridge", "installing the picture library and fonts (one time)...")
+    r = subprocess.run(
+        ["apt-get", "install", "-y", "python3-pil", "fonts-dejavu-core"],
+        capture_output=True, text=True, timeout=900,
+        env={**os.environ, "DEBIAN_FRONTEND": "noninteractive"},
+    )
+    escpos._fonts = None  # load the fonts again
+    events.add("Bridge", "picture library installed" if r.returncode == 0 else f"install failed: {r.stderr[-300:]}")
+
+
 def main():
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
     config = Config()
@@ -806,7 +891,8 @@ def main():
     bridge = Bridge(config, printer, events)
     holder["bridge"] = bridge
     started = time.time()
-    events.add("Bridge", f"started (version {VERSION})")
+    events.add("Bridge", f"started (version {VERSION}), {'Epson' if epson_mode(config) else 'Star'} mode")
+    threading.Thread(target=ensure_packages, args=(events,), daemon=True).start()
 
     threading.Thread(target=printer.run, daemon=True, name="usb").start()
     web = ThreadingHTTPServer(("0.0.0.0", int(config["web_port"])), make_handler(bridge, config, events, printer, started))

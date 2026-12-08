@@ -20,7 +20,7 @@ if [ "$(id -u)" != "0" ]; then echo "Run it with sudo (see the top of this file)
 
 echo "== Installing what the bridge needs"
 apt-get update -y
-apt-get install -y git bluez python3-dbus python3-gi python3-usb
+apt-get install -y git bluez python3-dbus python3-gi python3-usb python3-pil fonts-dejavu-core
 
 echo "== Downloading the bridge ($BRANCH)"
 if [ ! -d "$DIR/.git" ]; then
