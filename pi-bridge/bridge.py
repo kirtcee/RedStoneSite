@@ -36,7 +36,7 @@ import time
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-VERSION = "0.1.3"
+VERSION = "0.1.4"
 CONFIG_PATH = os.environ.get("BRIDGE_CONFIG", "/etc/redstone-bridge.json")
 DEFAULTS = {
     # the name tablets see: starts like the real Star's (TSP100IV-C0058) so apps
@@ -541,6 +541,88 @@ def apply_adapter_settings(bus, config, events):
         events.add("Bluetooth", f"couldn't apply settings: {e}")
 
 
+# ---------------------------------------------------------------- printing pictures on the Star
+# The same test picture in the printer languages a Star might use. The test
+# buttons on the status page print each one; whichever comes out clean is the
+# one the bridge will use for our website tickets and translated app tickets.
+DOTS = 576  # 80 mm paper = 576 dots wide (72 bytes per row)
+
+
+def test_rows(height=240):
+    """rows of 72 bytes: a black bar, stripes, a checkerboard, then a wedge"""
+    rows = []
+    for y in range(height):
+        if y < 40:
+            row = bytes([0xFF] * 72)
+        elif y < 100:
+            row = bytes([0xFF if (y // 6) % 2 == 0 else 0x00] * 72)
+        elif y < 170:
+            row = bytes([0xF0 if (y // 8) % 2 == 0 else 0x0F] * 72)
+        else:
+            filled = int((y - 170) / 70 * 72)
+            row = bytes([0xFF] * filled + [0x00] * (72 - filled))
+        rows.append(row)
+    return rows
+
+
+def star_prnt_image(rows, cut=True):
+    """StarPRNT: ESC GS S (raster image), then cut"""
+    w = len(rows[0])
+    h = len(rows)
+    out = bytearray(b"\x1b\x40")  # initialize
+    out += b"\x1b\x1d\x53\x01" + bytes([w & 0xFF, w >> 8, h & 0xFF, h >> 8, 0]) + b"".join(rows)
+    out += b"\n\n\n"
+    if cut:
+        out += b"\x1b\x64\x02"  # feed and partial cut
+    return bytes(out)
+
+
+def star_graphic_raster(rows, cut=True):
+    """Star Graphic mode (raster): ESC * r ... b n1 n2 data, then form feed"""
+    out = bytearray(b"\x1b*rR" + b"\x1b*rA" + b"\x1b*rP0\x00")
+    if cut:
+        out += b"\x1b*rE13\x00"  # end-of-page action: cut
+    for r in rows:
+        out += b"b" + bytes([len(r) & 0xFF, len(r) >> 8]) + r
+    out += b"\x1b\x0c\x00" + b"\x1b*rB"  # form feed (prints + cuts), leave raster mode
+    return bytes(out)
+
+
+def escpos_image(rows, cut=True):
+    """ESC/POS (Epson): GS v 0, then cut (in case the printer is set to ESC/POS)"""
+    w = len(rows[0])
+    h = len(rows)
+    out = bytearray(b"\x1b\x40")
+    out += b"\x1d\x76\x30\x00" + bytes([w & 0xFF, w >> 8, h & 0xFF, h >> 8]) + b"".join(rows)
+    out += b"\n\n\n"
+    if cut:
+        out += b"\x1d\x56\x42\x00"
+    return bytes(out)
+
+
+TEST_FORMATS = {
+    "a": ("Test A (StarPRNT)", star_prnt_image),
+    "b": ("Test B (Star raster)", star_graphic_raster),
+    "c": ("Test C (ESC/POS)", escpos_image),
+}
+
+
+def print_test(bridge, which):
+    label, make = TEST_FORMATS[which]
+    data = make(test_rows())
+    me = Client(-1, f"Status page {label}")
+    if not bridge.arbiter.acquire(me, 30):
+        bridge.events.add("Status page", f"{label}: printer busy, try again")
+        return
+    try:
+        bridge.printer.write(data)
+        bridge.events.add("Status page", f"{label}: sent", data[:40], bridge.config["detailed_log"])
+    except Exception as e:
+        bridge.events.add("Status page", f"{label}: printer error: {e}")
+    finally:
+        bridge.arbiter.release(me)
+
+
 def forget_paired(events):
     """remove every paired tablet (they then pair again from scratch)"""
     try:
@@ -598,6 +680,12 @@ label{{display:block;margin:8px 0}}
 <form method="post" action="/forget" onsubmit="return confirm('Forget all paired tablets? They will need to pair again.')">
 <button type="submit" style="background:#c62828">Forget paired tablets</button>
 </form></div>
+<div class="card"><h2>Printer language test</h2>
+<p>Tap each one and note which prints a clean black bar, stripes, checkers and a wedge, then cuts.</p>
+<form method="post" action="/test-a" style="display:inline"><button type="submit">Test A</button></form>
+<form method="post" action="/test-b" style="display:inline"><button type="submit">Test B</button></form>
+<form method="post" action="/test-c" style="display:inline"><button type="submit">Test C</button></form>
+</div>
 <div class="card"><h2>Activity (newest first)</h2>
 <table>{rows}</table>
 <p><a href="/log.json">Download the log</a> &nbsp; <a href="/system">System log</a></p></div>
@@ -666,6 +754,14 @@ def make_handler(bridge, config, events, printer, started):
             )
 
         def do_POST(self):
+            if self.path.startswith("/test-"):
+                which = self.path[len("/test-") :][:1]
+                if which in TEST_FORMATS:
+                    print_test(bridge, which)
+                self.send_response(303)
+                self.send_header("Location", "/")
+                self.end_headers()
+                return
             if self.path.startswith("/forget"):
                 forget_paired(events)
                 self.send_response(303)
