@@ -30,12 +30,13 @@ import json
 import logging
 import os
 import select
+import subprocess
 import threading
 import time
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-VERSION = "0.1.0"
+VERSION = "0.1.1"
 CONFIG_PATH = os.environ.get("BRIDGE_CONFIG", "/etc/redstone-bridge.json")
 DEFAULTS = {
     # the name tablets see: starts like the real Star's (TSP100IV-C0058) so apps
@@ -236,7 +237,11 @@ class Bridge:
                     self.events.add(client.name, f"printer error: {e}")
                 self.arbiter.touch(client)
         except OSError as e:
-            self.events.add(client.name, f"connection error: {e}")
+            secs = time.time() - client.since
+            if client.bytes_in == 0:
+                self.events.add(client.name, f"hung up after {secs:.1f}s without sending anything ({e})")
+            else:
+                self.events.add(client.name, f"connection error after {client.bytes_in} bytes ({e})")
         finally:
             self.arbiter.release(client)
             client.close()
@@ -375,6 +380,8 @@ def run_bluetooth(bridge, config, events):
         @dbus.service.method("org.bluez.Profile1", in_signature="oha{sv}", out_signature="")
         def NewConnection(self, device, fd, props):
             trust(device)
+            details = ", ".join(f"{k}={v}" for k, v in dict(props).items()) or "no details"
+            events.add(device_name(device), f"opening the printer connection ({details})")
             bridge.start_client(fd.take(), device_name(device))
 
         @dbus.service.method("org.bluez.Profile1", in_signature="o", out_signature="")
@@ -395,11 +402,13 @@ def run_bluetooth(bridge, config, events):
         @dbus.service.method("org.bluez.Agent1", in_signature="o", out_signature="s")
         def RequestPinCode(self, device):
             trust(device)
+            events.add(device_name(device), "pairing: asked for a PIN, gave 0000")
             return "0000"
 
         @dbus.service.method("org.bluez.Agent1", in_signature="o", out_signature="u")
         def RequestPasskey(self, device):
             trust(device)
+            events.add(device_name(device), "pairing: asked for a passkey")
             return dbus.UInt32(0)
 
         @dbus.service.method("org.bluez.Agent1", in_signature="ouq", out_signature="")
@@ -413,15 +422,17 @@ def run_bluetooth(bridge, config, events):
         @dbus.service.method("org.bluez.Agent1", in_signature="ou", out_signature="")
         def RequestConfirmation(self, device, passkey):
             trust(device)
-            events.add(device_name(device), "paired")
+            events.add(device_name(device), f"pairing: confirmed code {passkey}")
 
         @dbus.service.method("org.bluez.Agent1", in_signature="o", out_signature="")
         def RequestAuthorization(self, device):
             trust(device)
+            events.add(device_name(device), "pairing: accepted (no code)")
 
         @dbus.service.method("org.bluez.Agent1", in_signature="os", out_signature="")
         def AuthorizeService(self, device, uuid):
             trust(device)
+            events.add(device_name(device), f"allowed service {uuid}")
 
         @dbus.service.method("org.bluez.Agent1", in_signature="", out_signature="")
         def Cancel(self):
@@ -514,7 +525,7 @@ label{{display:block;margin:8px 0}}
 </form></div>
 <div class="card"><h2>Activity (newest first)</h2>
 <table>{rows}</table>
-<p><a href="/log.json">Download the log</a></p></div>
+<p><a href="/log.json">Download the log</a> &nbsp; <a href="/system">System log</a></p></div>
 </body></html>"""
 
 
@@ -534,6 +545,21 @@ def make_handler(bridge, config, events, printer, started):
         def do_GET(self):
             if self.path.startswith("/log.json"):
                 return self._send(200, json.dumps(events.recent(300), indent=1), "application/json")
+            if self.path.startswith("/system"):
+                out = []
+                for title, cmd in (
+                    ("Bluetooth log", ["journalctl", "-u", "bluetooth", "-n", "60", "--no-pager"]),
+                    ("Bridge log", ["journalctl", "-u", "redstone-bridge", "-n", "60", "--no-pager"]),
+                    ("Paired tablets", ["bluetoothctl", "devices", "Paired"]),
+                    ("Bluetooth adapter", ["bluetoothctl", "show"]),
+                ):
+                    try:
+                        r = subprocess.run(cmd, capture_output=True, text=True, timeout=10)
+                        text = (r.stdout or "") + (r.stderr or "")
+                    except Exception as e:
+                        text = str(e)
+                    out.append(f"===== {title} =====\n{text}")
+                return self._send(200, "\n\n".join(out), "text/plain; charset=utf-8")
             if self.path.startswith("/status.json"):
                 return self._send(200, json.dumps(status()), "application/json")
             rows = []
