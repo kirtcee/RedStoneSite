@@ -38,7 +38,7 @@ import urllib.parse
 import escpos
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-VERSION = "0.3.0"
+VERSION = "0.3.1"
 CONFIG_PATH = os.environ.get("BRIDGE_CONFIG", "/etc/redstone-bridge.json")
 DEFAULTS = {
     # the name tablets see: starts like the real Star's (TSP100IV-C0058) so apps

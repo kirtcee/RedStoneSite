@@ -17,6 +17,7 @@ Unknown commands are skipped safely (their length is known), and everything is
 logged, so new apps can be added by reading the log.
 """
 import time
+import zlib
 
 DOTS = 576  # 80 mm paper
 ROW_BYTES = DOTS // 8
@@ -39,7 +40,8 @@ GS_I_BYTE = {1: 0x20, 2: 0x02, 3: 0x00, 0x31: 0x20, 0x32: 0x02, 0x33: 0x00}
 # GS ( E fn=6 a: "tell me customized setting a" (answered 37 27 a 1F value 00)
 # 3 = paper width (6 = 80 mm), others 0 (= default)
 CUSTOM_SETTINGS = {3: b"6", 5: b"0", 6: b"0", 11: b"0"}
-CLEARED = b"\x37\x25\x00"  # answer to DLE DC4 fn=8 "clear the buffer"
+CLEARED = b"\x37\x25\x00"
+READY = b"\x37\x5c\x30\x00"  # answer to DLE DC4 fn=6 (copied from a real TM-m30III)  # answer to DLE DC4 fn=8 "clear the buffer"
 
 
 # ---------------------------------------------------------------- drawing text
@@ -254,13 +256,18 @@ class EpsonTranslator:
                     if not need(3):
                         break
                     fn = b[i + 2]
-                    size = 10 if fn == 8 else 5  # fn 8 = clear buffer: 1 3 20 1 6 2 8
+                    # fn 8 = clear buffer (+ 1 3 20 1 6 2 8); fn 6 = DoorDash's
+                    # "ready to print?" (+ 4 0 1 3 20 1 6 2 8), answered 37 5C 30 00
+                    size = 10 if fn == 8 else 12 if fn == 6 else 5
                     if not need(size):
                         break
                     if fn == 8:  # clear everything not yet printed, then confirm
                         self.rows, self.line = [], []
                         answers += CLEARED
                         self.log("answered clear-buffer")
+                    elif fn == 6:
+                        answers += READY
+                        self.log("answered ready-to-print")
                     i += size
                 else:
                     i += 2
@@ -378,6 +385,8 @@ class EpsonTranslator:
                     k = b[i + 2]
                     if k in GS_I_TEXT:
                         answers += b"_" + GS_I_TEXT[k] + b"\x00"
+                    elif k == 0x6E:  # copied from a real TM-m30III
+                        answers += b"\x3d\x6e\x00"
                     elif k >= 0x40:  # other information questions: text answer
                         answers += b"_" + GS_I_EXTRA.get(k, b"") + b"\x00"
                     else:
@@ -465,7 +474,15 @@ class EpsonTranslator:
                 xd = body[6] + body[7] * 256
                 yd = body[8] + body[9] * 256
                 xb = (xd + 7) // 8
-                self.stored = (xb, yd, body[10 : 10 + xb * yd])
+                data = body[10:]
+                if body[2] == 0x31:  # compressed picture (zlib), as DoorDash sends
+                    try:
+                        data = zlib.decompress(data)
+                    except Exception as e:
+                        self.log(f"couldn't unzip a picture: {e}")
+                        data = b""
+                self.stored = (xb, yd, data[: xb * yd])
+                self.log(f"picture {xd} x {yd} dots")
             elif f in (0x32, 0x02):  # print the stored picture
                 if self.stored:
                     if self.line:
@@ -474,13 +491,17 @@ class EpsonTranslator:
             elif f == 0x30:  # "how much room do you have?"
                 answers += b"\x37\x30\x00"
         elif fn == 0x48 and len(body) >= 6:  # GS ( H: "tell me when you've printed this far"
-            answers += b"\x37\x22" + body[2:6] + b"\x00"
-            self.log("answered progress check")
+            page = self._flush_page()  # the end of a job: print it now
+            if page:
+                pages.append(page)
+            answers += b"\x37\x22" + body[2:6] + b"\x00"  # job number, like the real printer
+            self.log("answered job done")
         elif fn == 0x45 and body:  # GS ( E: user settings
             f = body[0]
             if f == 6 and len(body) >= 2:  # "tell me customized setting a"
                 a = body[1]
-                answers += b"\x37\x27" + bytes([a]) + b"\x1f" + CUSTOM_SETTINGS.get(a, b"0") + b"\x00"
+                # the setting number is written as text ("3", "11"), like the real printer
+                answers += b"\x37\x27" + str(a).encode() + b"\x1f" + CUSTOM_SETTINGS.get(a, b"0") + b"\x00"
                 self.log(f"answered setting {a}")
             elif f == 4 and len(body) >= 2:  # "tell me memory switch a"
                 answers += b"\x37\x21" + b"0" * 8 + b"\x00"
