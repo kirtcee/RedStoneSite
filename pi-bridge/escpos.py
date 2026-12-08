@@ -238,9 +238,16 @@ class EpsonTranslator:
                     if not need(3):
                         break
                     k = b[i + 2]
-                    answers.append(STATUS_REPLIES.get(k, 0x12))
-                    self.log(f"answered status question {k}")
-                    i += 3
+                    if k in (7, 8, 18):  # these have one more byte (a)
+                        if not need(4):
+                            break
+                        answers.append(0x12)
+                        self.log(f"answered status question {k}/{b[i + 3]}")
+                        i += 4
+                    else:
+                        answers.append(STATUS_REPLIES.get(k, 0x12))
+                        self.log(f"answered status question {k}")
+                        i += 3
                 elif cmd == 0x05:  # DLE ENQ n
                     i += 3 if need(3) else n
                 elif cmd == 0x14:  # DLE DC4 fn ...: real-time requests

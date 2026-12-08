@@ -38,7 +38,7 @@ import urllib.parse
 import escpos
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-VERSION = "0.2.1"
+VERSION = "0.3.0"
 CONFIG_PATH = os.environ.get("BRIDGE_CONFIG", "/etc/redstone-bridge.json")
 DEFAULTS = {
     # the name tablets see: starts like the real Star's (TSP100IV-C0058) so apps
@@ -54,6 +54,11 @@ DEFAULTS = {
     # through; any other name (e.g. TM-m30III) = Epson mode: answer the apps'
     # Epson questions and translate their tickets into pictures for the Star.
     "mode": "auto",
+    # Copy mode (testing): pass everything to a real Bluetooth printer at this
+    # address and record both sides, to learn exactly what an app expects.
+    "relay_mac": "",
+    "relay_channel": 1,
+    "pin": "0000",  # PIN for pairing the Pi with that printer (often 0000 or 1234)
     "idle_release_s": 1.0,  # quiet time before the next app gets the printer
     "lock_wait_s": 120,  # how long an app waits for its turn
     "detailed_log": False,  # log the first bytes of everything (test prints only!)
@@ -306,9 +311,66 @@ class Bridge:
         if page:
             self.print_page(client.name, page)
 
+    def serve_relay(self, client):
+        """Copy mode: tablet <-> real printer, recording both sides"""
+        import socket
+
+        mac = str(self.config["relay_mac"]).strip()
+        real = socket.socket(socket.AF_BLUETOOTH, socket.SOCK_STREAM, socket.BTPROTO_RFCOMM)
+        real.settimeout(15)
+        try:
+            real.connect((mac, int(self.config["relay_channel"])))
+        except OSError as e:
+            self.events.add(client.name, f"copy mode: couldn't connect to the printer {mac} ({e})")
+            real.close()
+            return
+        real.settimeout(None)
+        self.events.add(client.name, f"copy mode: connected to the real printer {mac}")
+        stop = threading.Event()
+
+        def printer_to_tablet():
+            try:
+                while not stop.is_set():
+                    data = real.recv(4096)
+                    if not data:
+                        break
+                    client.send(data)
+                    self.events.add(client.name, "REAL PRINTER answered", data, True)
+            except OSError:
+                pass
+            stop.set()
+
+        threading.Thread(target=printer_to_tablet, daemon=True).start()
+        try:
+            while not stop.is_set():
+                data = client.recv(0.5)
+                if data is None:
+                    continue
+                if not data:
+                    break
+                client.bytes_in += len(data)
+                self.events.add(client.name, "app sent", data, True)
+                real.sendall(data)
+        finally:
+            stop.set()
+            real.close()
+
     def serve_client(self, client):
         with self.clock:
             self.clients.append(client)
+        if str(self.config["relay_mac"]).strip():
+            self.events.add(client.name, f"connected (copy mode -> {self.config['relay_mac']})")
+            try:
+                self.serve_relay(client)
+            except OSError as e:
+                self.events.add(client.name, f"connection ended after {client.bytes_in} bytes ({e})")
+            finally:
+                client.close()
+                with self.clock:
+                    if client in self.clients:
+                        self.clients.remove(client)
+                self.events.add(client.name, "disconnected")
+            return
         self.events.add(client.name, "connected" + (" (Epson mode)" if epson_mode(self.config) else ""))
         if epson_mode(self.config):
             try:
@@ -528,8 +590,9 @@ def run_bluetooth(bridge, config, events):
         @dbus.service.method("org.bluez.Agent1", in_signature="o", out_signature="s")
         def RequestPinCode(self, device):
             trust(device)
-            events.add(device_name(device), "pairing: asked for a PIN, gave 0000")
-            return "0000"
+            pin = str(config["pin"] or "0000")
+            events.add(device_name(device), f"pairing: asked for a PIN, gave {pin}")
+            return pin
 
         @dbus.service.method("org.bluez.Agent1", in_signature="o", out_signature="u")
         def RequestPasskey(self, device):
@@ -689,6 +752,42 @@ def print_test(bridge, which):
         bridge.arbiter.release(me)
 
 
+SCAN = {"running": False, "found": []}  # Bluetooth devices nearby (copy mode)
+
+
+def scan_nearby(events):
+    """look for Bluetooth devices for 15 seconds"""
+    if SCAN["running"]:
+        return
+    SCAN["running"] = True
+    events.add("Bluetooth", "scanning for printers nearby (15 seconds)...")
+    try:
+        subprocess.run(["bluetoothctl", "--timeout", "15", "scan", "on"], capture_output=True, text=True, timeout=30)
+        out = subprocess.run(["bluetoothctl", "devices"], capture_output=True, text=True, timeout=10).stdout
+        found = []
+        for line in out.splitlines():
+            parts = line.split(" ", 2)
+            if len(parts) >= 2 and parts[0] == "Device":
+                found.append({"mac": parts[1], "name": parts[2] if len(parts) > 2 else parts[1]})
+        SCAN["found"] = found
+        events.add("Bluetooth", f"scan done: {len(found)} device(s)")
+    except Exception as e:
+        events.add("Bluetooth", f"scan failed: {e}")
+    finally:
+        SCAN["running"] = False
+
+
+def start_copying(config, events, mac):
+    """pair with the real printer and send everything to it"""
+    events.add("Bluetooth", f"pairing with the real printer {mac} (PIN {config['pin']})...")
+    r = subprocess.run(["bluetoothctl", "pair", mac], capture_output=True, text=True, timeout=40)
+    subprocess.run(["bluetoothctl", "trust", mac], capture_output=True, text=True, timeout=10)
+    tail = (r.stdout + r.stderr).strip().splitlines()[-1:] or [""]
+    events.add("Bluetooth", f"pairing result: {tail[0]}")
+    config.update(relay_mac=mac)
+    events.add("Bridge", f"copy mode ON: tablets' printing now goes to {mac} and is recorded")
+
+
 def forget_paired(events):
     """remove every paired tablet (they then pair again from scratch)"""
     try:
@@ -746,6 +845,7 @@ label{{display:block;margin:8px 0}}
 <form method="post" action="/forget" onsubmit="return confirm('Forget all paired tablets? They will need to pair again.')">
 <button type="submit" style="background:#c62828">Forget paired tablets</button>
 </form></div>
+{copy_card}
 <div class="card"><h2>Printer language test</h2>
 <p>Tap each one and note which prints a clean black bar, stripes, checkers and a wedge, then cuts.</p>
 <form method="post" action="/test-a" style="display:inline"><button type="submit">Test A</button></form>
@@ -816,10 +916,28 @@ def make_handler(bridge, config, events, printer, started):
                     pairing_checked="checked" if config["pairing"] else "",
                     detailed_checked="checked" if config["detailed_log"] else "",
                     rows="".join(rows) or "<tr><td>Nothing yet.</td></tr>",
+                    copy_card=copy_card(),
                 ),
             )
 
         def do_POST(self):
+            if self.path.startswith("/copy-"):
+                n = int(self.headers.get("Content-Length") or 0)
+                form = urllib.parse.parse_qs(self.rfile.read(n).decode())
+                if self.path.startswith("/copy-scan"):
+                    pin = (form.get("pin", [""])[0] or "0000").strip()[:16]
+                    config.update(pin=pin)
+                    threading.Thread(target=scan_nearby, args=(events,), daemon=True).start()
+                elif self.path.startswith("/copy-use"):
+                    mac = (form.get("mac", [""])[0]).strip()[:17]
+                    threading.Thread(target=start_copying, args=(config, events, mac), daemon=True).start()
+                elif self.path.startswith("/copy-stop"):
+                    config.update(relay_mac="")
+                    events.add("Bridge", "copy mode OFF")
+                self.send_response(303)
+                self.send_header("Location", "/")
+                self.end_headers()
+                return
             if self.path.startswith("/test-"):
                 which = self.path[len("/test-") :][:1]
                 if which in TEST_FORMATS:
@@ -844,6 +962,22 @@ def make_handler(bridge, config, events, printer, started):
             self.send_response(303)
             self.send_header("Location", "/")
             self.end_headers()
+
+    def copy_card():
+        relay = str(config["relay_mac"]).strip()
+        parts = ['<div class="card"><h2>Copy a real printer (testing)</h2>']
+        if relay:
+            parts.append(f'<p class="bad">Copy mode is ON: tablets print to {html.escape(relay)} and both sides are recorded.</p>'
+                         '<form method="post" action="/copy-stop"><button type="submit">Stop copy mode</button></form>')
+        else:
+            parts.append("<p>Turn the other printer on, then scan. Copy mode sends the apps' printing to it and records what it answers.</p>")
+        parts.append(f'<form method="post" action="/copy-scan"><label>PIN for the printer <input type="text" name="pin" value="{html.escape(str(config["pin"]), quote=True)}" style="width:90px"></label>'
+                     f'<button type="submit">{"Scanning..." if SCAN["running"] else "Scan for printers (15 s)"}</button></form>')
+        for d in SCAN["found"]:
+            parts.append(f'<form method="post" action="/copy-use" style="margin:6px 0"><input type="hidden" name="mac" value="{html.escape(d["mac"], quote=True)}">'
+                         f'<button type="submit" style="background:#1f3fd1">Copy this one</button> {html.escape(d["name"])} <code>{html.escape(d["mac"])}</code></form>')
+        parts.append("</div>")
+        return "".join(parts)
 
     def status():
         owner = bridge.arbiter.current()
