@@ -67,3 +67,19 @@ Send Claude a screenshot of the status page after each step that doesn't work.
 For a closer look, tick "Detailed log" on the status page (test prints only:
 it records ticket contents), do one DoorDash test print, then send the
 downloaded log.
+
+## Website tickets (our own orders)
+
+The bridge also prints our website's kitchen tickets by USB, so no tablet
+has to stay connected for them.
+
+1. In the kitchen: ☰ > Settings > "Printer setup (one time)", tap **Copy**
+   next to the address.
+2. Open the bridge's page (http://redstone-bridge.local), paste it under
+   **Website tickets**, tap **Save**. Within a few seconds it says "Working".
+3. In the kitchen, Settings > **Test Print**. The test ticket comes out of the Star.
+
+It checks the website every 5 seconds (the same way the Star's own
+CloudPRNT would) and reports any problem on the bridge page and in the
+kitchen's Printer activity. When the site moves to redstonepizza.net,
+copy the new address and paste it again.

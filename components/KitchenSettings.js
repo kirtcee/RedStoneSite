@@ -254,6 +254,13 @@ export default function KitchenSettings({ open, onClose, alertsEnabled, onEnable
             {showSetup ? "Hide printer setup" : "Printer setup (one time)"}
           </button>
           {showSetup && (
+            <div className="set-tip">
+              <strong>Using the printer bridge (Raspberry Pi)?</strong> Tap Copy next to the address below, open the
+              bridge's page (redstone-bridge.local), paste it under Website tickets, and tap Save. Skip the other
+              steps.
+            </div>
+          )}
+          {showSetup && (
             <ol className="set-steps">
               <li>Plug the printer into the internet router with its network cable, turn it on, and load paper.</li>
               <li>
@@ -581,6 +588,7 @@ export default function KitchenSettings({ open, onClose, alertsEnabled, onEnable
           text-decoration: underline;
           cursor: pointer;
         }
+        .set-tip { margin: 8px 0 0; line-height: 1.4; }
         .set-steps { margin: 8px 0 0; padding-left: 22px; display: flex; flex-direction: column; gap: 8px; line-height: 1.4; }
         .set-url { display: flex; align-items: center; gap: 8px; margin: 6px 0; }
         .set-url code {

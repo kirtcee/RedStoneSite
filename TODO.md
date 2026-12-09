@@ -62,9 +62,12 @@ branch; merging it into `main` is what puts it on the live site.
       - If DoorDash says "no printer setup": restart the Lenovo.
       - Keep the UEWB (its Bluetooth is what Skip uses). Plan B (a second
         printer) is no longer needed.
-- [ ] **Website tickets through the Pi** (next): the Pi fetches our tickets
-      from the site (like CloudPRNT) and prints them by USB, so no tablet has
-      to stay connected. Then a real shift with all four printing.
+- [ ] **Website tickets through the Pi** (built, bridge 0.4.0): kitchen
+      Settings > Printer setup, Copy the address; paste it on the bridge page
+      under Website tickets, Save; then Test Print and a test order. Turn OFF
+      "Print tickets from this tablet" in the kitchen app. At launch: paste
+      the redstonepizza.net address into the bridge again. Then a real shift
+      with all four printing.
 - [x] (old, replaced by the bridge) **DoorDash and Skip print over Bluetooth, not USB**: an app connected
       by USB holds the printer and our kitchen tickets stop. Unplug the USB
       cable, pair both apps by Bluetooth, keep the printer's network cable in

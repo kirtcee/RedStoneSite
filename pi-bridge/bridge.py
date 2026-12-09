@@ -38,7 +38,7 @@ import urllib.parse
 import escpos
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-VERSION = "0.3.3"
+VERSION = "0.4.0"
 CONFIG_PATH = os.environ.get("BRIDGE_CONFIG", "/etc/redstone-bridge.json")
 DEFAULTS = {
     # the name tablets see: starts like the real Star's (TSP100IV-C0058) so apps
@@ -57,6 +57,11 @@ DEFAULTS = {
     # Copy mode (testing): pass everything to a real Bluetooth printer at this
     # address and record both sides, to learn exactly what an app expects.
     "relay_mac": "",
+    # Website tickets: the address from the kitchen (Settings > Printer setup,
+    # "Copy"). The bridge checks it every few seconds, like the Star's own
+    # CloudPRNT would, and prints new tickets by USB. Empty = off.
+    "site_url": "",
+    "site_poll_s": 5,
     "relay_channel": 1,
     "pin": "0000",  # PIN for pairing the Pi with that printer (often 0000 or 1234)
     "idle_release_s": 1.0,  # quiet time before the next app gets the printer
@@ -833,6 +838,148 @@ TEST_FORMATS = {
 }
 
 
+class WebsiteTickets:
+    """Our website's kitchen tickets -> the Star (by USB).
+
+    Speaks the same CloudPRNT conversation as the printer itself
+    (pages/api/cloudprnt.js): POST "anything to print?", GET the ticket
+    picture, print it, DELETE "done" (or the error, so it's tried again)."""
+
+    MAC = "pi:redstone-bridge"
+
+    def __init__(self, bridge):
+        self.bridge = bridge
+        self.events = bridge.events
+        self.config = bridge.config
+        self.state = {"ok": None, "last_check": 0, "last_error": "", "printed": 0, "last_print": 0}
+        self.poke = threading.Event()
+        threading.Thread(target=self.run, daemon=True).start()
+
+    def url(self):
+        return str(self.config["site_url"]).strip()
+
+    @staticmethod
+    def with_params(base, params):
+        q = urllib.parse.urlencode(params)
+        return base + ("&" if "?" in base else "?") + q
+
+    @staticmethod
+    def http(method, url, body=None, ctype=None):
+        import urllib.error
+        import urllib.request
+
+        req = urllib.request.Request(url, data=body, method=method)
+        if ctype:
+            req.add_header("Content-Type", ctype)
+        req.add_header("User-Agent", "RedStoneBridge/" + VERSION)
+        try:
+            with urllib.request.urlopen(req, timeout=20) as r:
+                return r.status, r.read()
+        except urllib.error.HTTPError as e:
+            return e.code, e.read() if e.fp else b""
+
+    def run(self):
+        last_err = ""
+        while True:
+            self.poke.wait(max(2, int(self.config["site_poll_s"])))
+            self.poke.clear()
+            if not self.url():
+                self.state["ok"] = None
+                continue
+            try:
+                self.check_once()
+                self.state.update(ok=True, last_error="")
+                if last_err:
+                    self.events.add("Website", "reaching the website again")
+                last_err = ""
+            except Exception as e:
+                msg = str(e) or e.__class__.__name__
+                self.state.update(ok=False, last_error=msg)
+                if msg != last_err:  # don't fill the log with the same error
+                    self.events.add("Website", f"problem: {msg}")
+                last_err = msg
+
+    def check_once(self):
+        base = self.url()
+        printer = self.bridge.printer
+        status = "200 OK" if printer.connected else "503 Printer not connected to the Pi"
+        body = json.dumps({"statusCode": status, "printerMAC": self.MAC, "printingInProgress": False}).encode()
+        code, data = self.http("POST", base, body, "application/json")
+        self.state["last_check"] = time.time()
+        if code == 401:
+            raise Exception("the website refused the address (copy it again from the kitchen Settings)")
+        if code != 200:
+            raise Exception(f"website answered {code}")
+        reply = json.loads(data or b"{}")
+        if not reply.get("jobReady") or not printer.connected:
+            return
+        token = str(reply.get("jobToken") or "")
+        q = {"type": "image/png", "mac": self.MAC}
+        if token:
+            q["token"] = token
+        code, png = self.http("GET", self.with_params(base, q))
+        if code == 404:
+            return  # someone else (the kitchen app) took it
+        if code != 200:
+            raise Exception(f"ticket download answered {code}")
+        error = None
+        try:
+            rows = png_rows(png)
+            error = self.print_rows(rows)
+        except Exception as e:
+            error = f"couldn't read the ticket picture ({e})"
+        done = {"code": "200 OK" if error is None else "520 " + error[:80], "mac": self.MAC}
+        if token:
+            done["token"] = token
+        self.http("DELETE", self.with_params(base, done))
+        if error is None:
+            self.state["printed"] += 1
+            self.state["last_print"] = time.time()
+            self.events.add("Website", f"printed a ticket ({len(rows)} dot rows)")
+            self.poke.set()  # more waiting? check again right away
+        else:
+            self.events.add("Website", f"ticket not printed: {error}")
+
+    def print_rows(self, rows):
+        bridge = self.bridge
+        me = Client(-1, "Website ticket")
+        if not bridge.arbiter.acquire(me, bridge.config["lock_wait_s"]):
+            return "printer busy too long (an app kept printing)"
+        try:
+            bridge.printer.write(escpos.star_page(rows))
+            return None
+        except Exception as e:
+            return f"printer error: {e}"
+        finally:
+            bridge.arbiter.release(me)
+
+
+def png_rows(png):
+    """a ticket picture -> rows of printer dots (576 wide, 1 = black)"""
+    import io
+
+    from PIL import Image
+
+    img = Image.open(io.BytesIO(png))
+    if img.mode in ("RGBA", "LA", "P"):
+        img = img.convert("RGBA")
+        bg = Image.new("RGBA", img.size, (255, 255, 255, 255))
+        bg.alpha_composite(img)
+        img = bg
+    img = img.convert("L")
+    w, h = img.size
+    if w > escpos.DOTS:
+        h = max(1, round(h * escpos.DOTS / w))
+        img = img.resize((escpos.DOTS, h))
+        w = escpos.DOTS
+    page = Image.new("L", (escpos.DOTS, h), 255)
+    page.paste(img, ((escpos.DOTS - w) // 2, 0))
+    bw = page.point(lambda v: 255 if v < 128 else 0).convert("1", dither=Image.Dither.NONE)
+    raw = bw.tobytes()
+    rb = escpos.ROW_BYTES
+    return [raw[i * rb : (i + 1) * rb] for i in range(h)]
+
+
 def print_test(bridge, which):
     label, make = TEST_FORMATS[which]
     data = make(test_rows())
@@ -919,7 +1066,6 @@ def set_bt_name_and_pairing(config, events):
 # ---------------------------------------------------------------- web page
 PAGE = """<!doctype html><html><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="refresh" content="{refresh}">
 <title>Red Stone Printer Bridge</title>
 <style>
 body{{font-family:-apple-system,system-ui,Roboto,sans-serif;margin:0;padding:16px;background:#eef3fb;color:#111}}
@@ -931,7 +1077,16 @@ table{{width:100%;border-collapse:collapse;font-size:15px}} td{{padding:6px 4px;
 input[type=text]{{font-size:17px;padding:8px 12px;border:1px solid #ccc;border-radius:999px;width:260px;max-width:100%}}
 button{{font-size:16px;font-weight:700;padding:9px 18px;border:0;border-radius:999px;background:#0b1f44;color:#fff;margin-top:6px}}
 label{{display:block;margin:8px 0}}
-</style></head><body>
+</style>
+<script>
+// refresh every few seconds, but not while something is being typed
+var editing = false;
+document.addEventListener("input", function () {{ editing = true; }});
+setInterval(function () {{
+  var a = document.activeElement;
+  if (!editing && !(a && a.tagName === "INPUT")) location.reload();
+}}, {refresh}000);
+</script></head><body>
 <h1>Red Stone Printer Bridge</h1>
 <div class="card">
 <div>Printer (USB): {printer}</div>
@@ -940,6 +1095,7 @@ label{{display:block;margin:8px 0}}
 <div>Using the printer now: {owner}</div>
 <div class="t">Version {version}, running since {since}</div>
 </div>
+{site_card}
 <div class="card"><h2>Settings</h2>
 <form method="post" action="/settings">
 <label>Bluetooth name (what tablets see)<br><input type="text" name="bt_name" value="{bt_name_attr}"></label>
@@ -1025,6 +1181,7 @@ def make_handler(bridge, config, events, printer, started):
                     detailed_checked="checked" if config["detailed_log"] else "",
                     rows="".join(rows) or "<tr><td>Nothing yet.</td></tr>",
                     copy_card=copy_card(),
+                    site_card=site_card(),
                 ),
             )
 
@@ -1054,6 +1211,23 @@ def make_handler(bridge, config, events, printer, started):
                 self.send_header("Location", "/")
                 self.end_headers()
                 return
+            if self.path.startswith("/site"):
+                n = int(self.headers.get("Content-Length") or 0)
+                form = urllib.parse.parse_qs(self.rfile.read(n).decode())
+                url = (form.get("site_url", [""])[0]).strip()[:500]
+                if url == "off":
+                    config.update(site_url="")
+                    events.add("Website", "website tickets turned off")
+                elif url.startswith("https://") or url.startswith("http://"):
+                    config.update(site_url=url)
+                    events.add("Website", f"website address saved ({urllib.parse.urlsplit(url).netloc})")
+                    bridge.website.poke.set()
+                elif url:
+                    events.add("Website", "that doesn't look like a website address (it should start with https://)")
+                self.send_response(303)
+                self.send_header("Location", "/")
+                self.end_headers()
+                return
             if self.path.startswith("/forget"):
                 forget_paired(events)
                 self.send_response(303)
@@ -1070,6 +1244,36 @@ def make_handler(bridge, config, events, printer, started):
             self.send_response(303)
             self.send_header("Location", "/")
             self.end_headers()
+
+    def site_card():
+        site = bridge.website
+        url = str(config["site_url"]).strip()
+        st = site.state
+        parts = ['<div class="card"><h2>Website tickets</h2>']
+        if not url:
+            parts.append('<p class="bad">Off: no website address yet.</p>'
+                         "<p>In the kitchen: Settings, Printer setup (one time), tap Copy next to the address. "
+                         "Paste it here and Save.</p>")
+        else:
+            shown = html.escape(urllib.parse.urlsplit(url).netloc or url[:40])
+            if st["ok"] is None:
+                parts.append(f"<p>Checking {shown}...</p>")
+            elif st["ok"]:
+                last = time.strftime("%I:%M:%S %p", time.localtime(st["last_check"]))
+                parts.append(f'<p><span class="ok">Working</span>: checks {shown} every {int(config["site_poll_s"])} seconds (last {last}).</p>')
+            else:
+                parts.append(f'<p class="bad">Problem: {html.escape(st["last_error"])}</p>')
+            if st["printed"]:
+                when = time.strftime("%I:%M %p", time.localtime(st["last_print"]))
+                parts.append(f"<p>Printed {st['printed']} ticket(s) since starting, last at {when}.</p>")
+        parts.append('<form method="post" action="/site"><label>Website print address<br>'
+                     '<input type="text" name="site_url" placeholder="Paste the address here" autocomplete="off" style="width:100%"></label>'
+                     '<button type="submit">Save</button></form>')
+        if url:
+            parts.append('<form method="post" action="/site" onsubmit="return confirm(\'Stop printing website tickets on this Pi?\')">'
+                         '<input type="hidden" name="site_url" value="off"><button type="submit" style="background:#c62828">Turn off</button></form>')
+        parts.append("</div>")
+        return "".join(parts)
 
     def copy_card():
         relay = str(config["relay_mac"]).strip()
@@ -1132,6 +1336,7 @@ def main():
     printer = UsbPrinter(events, lambda data: holder["bridge"].on_printer_reply(data))
     bridge = Bridge(config, printer, events)
     holder["bridge"] = bridge
+    bridge.website = WebsiteTickets(bridge)
     started = time.time()
     events.add("Bridge", f"started (version {VERSION}), {'Epson' if epson_mode(config) else 'Star'} mode")
     threading.Thread(target=ensure_packages, args=(events,), daemon=True).start()
