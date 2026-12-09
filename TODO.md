@@ -49,30 +49,23 @@ branch; merging it into `main` is what puts it on the live site.
       Settings > This tablet: choose the paired Star printer, Bluetooth
       Test, turn on "Print tickets from this tablet", tap "Allow" for running
       all the time. Only ONE tablet prints. Test Print, then a test order.
-- [ ] **Printer bridge (trying first)**: a Raspberry Pi pretends to be a
-      Bluetooth printer; DoorDash, Skip and the kitchen app print to it and it
-      passes jobs to the Star by USB, so DoorDash can't hog the printer. Code
-      and setup steps in `pi-bridge/README.md`. Buy: Raspberry Pi 4 kit +
-      USB cable. Checkpoints: DoorDash accepts the Pi as a printer; DoorDash
-      prints through it; all three print with DoorDash connected; a real
-      shift. If it fails: the two-printer plan below (check the UEWB return
-      window first).
-      **Uber Eats**: can't print to the TSP143IV directly (Star entry: "error
-      connecting"; generic entry: gibberish, it sends ESC/POS). Plan: the bridge
-      translates ESC/POS into a picture and prints it in Star's language. Needs
-      two samples from the Pi (detailed log on): an Uber Eats test print, and
-      the kitchen app's Bluetooth Test through the bridge. If going with plan B,
-      pick a printer on DoorDash's, Skip's AND Uber Eats' supported lists.
-- [ ] **Separate printer for DoorDash (and Skip)** (plan B): tested, the Star takes
-      only one connection at a time (Bluetooth, network or USB) and DoorDash
-      holds it while open, so they can't share it.
-      1. Star TSP143IV UEWB = website orders: kitchen app set to **Network**
-         (192.168.2.151, network cable plugged in).
-      2. Try the cheap Bluetooth printer for DoorDash + Skip (unpair the Star
-         from their tablets).
-      3. If DoorDash won't take it: move the UEWB (has Bluetooth) to DoorDash
-         + Skip and buy a TSP143IV **UE** (network/USB) for website orders.
-- [ ] (older note) **DoorDash and Skip print over Bluetooth, not USB**: an app connected
+- [x] **Printer bridge (working)**: the Raspberry Pi pretends to be an Epson
+      TM-m30III Bluetooth printer and prints to the Star by USB. Tested
+      together, all at once: DoorDash (auto print + duplicate), Uber Eats,
+      Skip. Setup that works:
+      - **DoorDash + Uber Eats** -> Pi (Bluetooth name **TM-m30III**,
+        Epson mode) -> Star by USB.
+      - **Skip** -> straight to the Star's own Bluetooth (TSP100IV-C0058).
+        Skip only lists real Star printers, so it can't use the Pi. The Star
+        prints USB and Bluetooth side by side fine.
+      - Status page: http://redstone-bridge.local (or 192.168.2.156).
+      - If DoorDash says "no printer setup": restart the Lenovo.
+      - Keep the UEWB (its Bluetooth is what Skip uses). Plan B (a second
+        printer) is no longer needed.
+- [ ] **Website tickets through the Pi** (next): the Pi fetches our tickets
+      from the site (like CloudPRNT) and prints them by USB, so no tablet has
+      to stay connected. Then a real shift with all four printing.
+- [x] (old, replaced by the bridge) **DoorDash and Skip print over Bluetooth, not USB**: an app connected
       by USB holds the printer and our kitchen tickets stop. Unplug the USB
       cable, pair both apps by Bluetooth, keep the printer's network cable in
       (our tickets come that way). Test: DoorDash, Skip, then kitchen Test
