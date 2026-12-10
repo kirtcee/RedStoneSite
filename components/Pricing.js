@@ -162,6 +162,7 @@ export const PRICES = {
   glutenFree: { base1: 1299, perToppingUpTo4: 100, base4: 1599, extra: 175 },
 
   dairyFreeCheese: 300,
+  altBase: 100, // any base other than plain Pizza Sauce (Garlic, BBQ, Butter Chicken, Shahi Paneer)
 };
 
 // ===== TOPPING WEIGHTING =====
@@ -357,6 +358,7 @@ export function priceComboToppingBonus(comboItem) {
     if (!sub || !Array.isArray(sub.toppings)) return; // only pizza sub-items have toppings
     const w = weightedToppingCount(sub);
     if (w > included) bonus += (w - included) * extraRate;
+    bonus += altBaseCents(sub);
   });
   return bonus;
 }
@@ -445,6 +447,18 @@ export function priceDrinksDips(categoryId, items = []) {
 //  DRINKS/DIPS:
 //    { type:"drinks-dips", categoryId:"cans", items:[{label:"Sprite", qty:2}], qty:1 }
 //
+// $1 for a base other than plain Pizza Sauce. A signature pizza's own base
+// (e.g. BBQ Base on the Bourbon) is part of its price; switching it to a
+// different non-plain base costs the $1. No sauce is free.
+export function altBaseCents(build) {
+  if (!build || build.sauceEnabled === false) return 0;
+  const sauce = build.sauce || "Pizza Sauce";
+  if (sauce === "Pizza Sauce") return 0;
+  const recipe = findPizzaRecipe(build.pizzaName);
+  if (recipe && (recipe.base || "Pizza Sauce") === sauce) return 0;
+  return PRICES.altBase;
+}
+
 export function priceLineItem(item) {
   const qty = Math.max(1, Number(item?.qty) || 1);
 
@@ -473,7 +487,7 @@ export function priceLineItem(item) {
       }
       const dipCents = pizzaDipCents(item.dips); // first dip free
       const dairyFreeCents = item.dairyFreeCheese ? PRICES.dairyFreeCheese : 0;
-      return (pizzaCents + dipCents + dairyFreeCents) * qty;
+      return (pizzaCents + dipCents + dairyFreeCents + altBaseCents(item)) * qty;
     }
 
     case "pizza-specialty": {
@@ -778,7 +792,7 @@ function dealLineExtras(config, item) {
     case "pizza-byo": {
       const dips = pizzaDipCents(item.dips); // first dip free, same as a regular pizza
       const dairyFree = item.dairyFreeCheese ? PRICES.dairyFreeCheese : 0;
-      return (priceDealPizzaOverage(config, item) + dips + dairyFree) * qty;
+      return (priceDealPizzaOverage(config, item) + dips + dairyFree + altBaseCents(item)) * qty;
     }
     case "wings":
     case "side": {

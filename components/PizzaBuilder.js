@@ -480,6 +480,8 @@ const LEFT_COL  = PB_TOTAL - PB_GAP - RIGHT_COL;               // ≈ 475
     cheeseCoverage,
     secondAmount,
     dairyFreeCheese,
+    sauceEnabled,
+    sauce: selectedSauce,
     dips: dipsQty,
     qty,
   };
@@ -603,6 +605,8 @@ const VRule = () => <div style={{ width: 1, alignSelf: "stretch", background: LI
         cheeseCoverage,
         secondAmount,
         dairyFreeCheese,
+        sauceEnabled,
+        sauce: selectedSauce,
         dips: dipsQty,
         qty
       })
