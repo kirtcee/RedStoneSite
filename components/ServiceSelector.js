@@ -1,7 +1,6 @@
 // components/ServiceSelector.js
 import React, { useEffect, useRef, useState } from "react";
 import { useCart } from "./CartSystem";
-import { formatMoney } from "./Pricing";
 import { fetchDeliveryQuote } from "../utils/saveOrder";
 import { STORE_PHONE } from "../utils/orderRules";
 
@@ -156,7 +155,7 @@ function StoreMap({ onCarryoutClick, mapsReady, storeLatLng }) {
  * both cases `onConfirmed` is called once the user has picked Carryout, or
  * entered and confirmed a Delivery address.
  */
-export default function ServiceSelector({ onConfirmed, initialChoice = null }) {
+export default function ServiceSelector({ onConfirmed, initialChoice = null, compact = false }) {
   const { confirmCarryout, confirmDelivery } = useCart();
   const [choice, setChoice] = useState(initialChoice); // 'delivery' | 'carryout' | null
   const [mapsReady, setMapsReady] = useState(false);
@@ -219,7 +218,6 @@ export default function ServiceSelector({ onConfirmed, initialChoice = null }) {
   const [city, setCity] = useState("");
   const [province, setProvince] = useState("ON"); // captured from Places silently
   const [postal, setPostal] = useState("");
-  const [showConfirm, setShowConfirm] = useState(false);
 
   const autoRef = useRef(null);
   const autoObjRef = useRef(null);
@@ -396,27 +394,33 @@ export default function ServiceSelector({ onConfirmed, initialChoice = null }) {
   }, [storeLatLng]);
 
   const canSubmitDelivery = street.trim() && city.trim() && postal.trim();
+  const [manual, setManual] = useState(false);
+  const showFields = manual || !!(street || city || postal);
 
   const addressPayload = () => ({ addressType: addrType, street, suite, city, province, postal });
 
-  // Delivery fee for this address (drive time, utils/orderRules.js), worked
-  // out as soon as the ADDRESS DETAILS popup opens.
-  const [confirmQuote, setConfirmQuote] = useState(null); // null = loading
-  useEffect(() => {
-    if (!showConfirm) return;
-    let cancelled = false;
-    setConfirmQuote(null);
-    fetchDeliveryQuote(addressPayload()).then((q) => {
-      if (!cancelled) setConfirmQuote(q);
-    });
-    return () => {
-      cancelled = true;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [showConfirm]);
+  // One tap: check the address (drive time, utils/orderRules.js) and, if we
+  // deliver there, done. The address is already on screen in the fields, so
+  // there's no separate "confirm your address" step.
+  const [checking, setChecking] = useState(false);
+  const [tooFar, setTooFar] = useState(false);
+  useEffect(() => setTooFar(false), [street, suite, city, postal]);
 
-  const handleConfirmDelivery = () => {
-    confirmDelivery(addressPayload(), confirmQuote?.ok ? confirmQuote : null);
+  const deliverHere = async () => {
+    if (!canSubmitDelivery || checking) return;
+    setChecking(true);
+    setTooFar(false);
+    let q = null;
+    try {
+      q = await fetchDeliveryQuote(addressPayload());
+    } catch {}
+    setChecking(false);
+    if (q?.tooFar) {
+      setTooFar(true);
+      return;
+    }
+    // couldn't check right now (no connection): the cart and checkout check again
+    confirmDelivery(addressPayload(), q?.ok ? q : null);
     onConfirmed?.();
   };
 
@@ -427,21 +431,24 @@ export default function ServiceSelector({ onConfirmed, initialChoice = null }) {
 
   return (
     <div className="container" style={{ padding: "1rem 0 2rem" }}>
-      <h1 className="menu-title" style={{ marginBottom: 12 }}>
-        Select Your Service Method
-      </h1>
+      {!compact && (
+        <h1 className="menu-title" style={{ marginBottom: 12 }}>
+          Carryout or Delivery?
+        </h1>
+      )}
 
       <div className="section">
-        <div className="section__title">
-          Select from one of the below service methods
-        </div>
         <div className="section__body">
           <div className="methodRow">
             <button
               className={`methodBtn ${
                 choice === "delivery" ? "is-selected" : ""
               }`}
-              onClick={() => setChoice("delivery")}
+              onClick={() => {
+                setChoice("delivery");
+                // straight to typing the address
+                setTimeout(() => autoRef.current?.focus(), 50);
+              }}
               aria-pressed={choice === "delivery"}
             >
               <span className="methodCircle">
@@ -456,7 +463,7 @@ export default function ServiceSelector({ onConfirmed, initialChoice = null }) {
               className={`methodBtn ${
                 choice === "carryout" ? "is-selected" : ""
               }`}
-              onClick={() => setChoice("carryout")}
+              onClick={goCarryout} // one tap: nothing else to fill in
               aria-pressed={choice === "carryout"}
             >
               <span className="methodCircle">
@@ -466,7 +473,9 @@ export default function ServiceSelector({ onConfirmed, initialChoice = null }) {
             </button>
           </div>
 
-          {/* Carryout view */}
+          {choice !== "delivery" && <p className="pickupNote">Carryout: pick up at {STORE_ADDRESS}.</p>}
+
+          {/* Carryout view (only when a link opens this page on carryout) */}
           {carryoutOpened && (
             <div
               className="stack"
@@ -491,11 +500,11 @@ export default function ServiceSelector({ onConfirmed, initialChoice = null }) {
             >
               {/* Google location (centered & wider) */}
               <label className="field googleField">
-                <span className="field__label">Enter Location</span>
+                <span className="field__label">Your Address</span>
                 <input
                   ref={autoRef}
                   className="textInput googleInput"
-                  placeholder="Enter Location"
+                  placeholder="Start typing your address"
                 />
               </label>
               <div className="locRow">
@@ -521,10 +530,16 @@ export default function ServiceSelector({ onConfirmed, initialChoice = null }) {
                 )}
               </div>
 
-              <div className="softDivider" />
+              {!showFields && (
+                <button type="button" className="linkBtn manualBtn" onClick={() => setManual(true)}>
+                  Type the address yourself instead
+                </button>
+              )}
 
-              {/* Inline rows: label right-aligned, inputs aligned */}
-              <div className="formList">
+              {/* The address fields show once an address is picked (to check it
+                  and add a unit number), or when they choose to type it. */}
+              {showFields && <div className="softDivider" />}
+              <div className="formList" style={showFields ? undefined : { display: "none" }}>
                 <div className="formRow">
                   <label className="lab">Address Type:</label>
                   <select
@@ -595,64 +610,13 @@ export default function ServiceSelector({ onConfirmed, initialChoice = null }) {
                 <div className="btnRow">
                   <button
                     className="bigRedNarrow"
-                    disabled={!canSubmitDelivery}
-                    onClick={() => setShowConfirm(true)}
+                    disabled={!canSubmitDelivery || checking}
+                    onClick={deliverHere}
                   >
-                    CONTINUE FOR DELIVERY
+                    {checking ? "CHECKING ADDRESS..." : "DELIVER HERE"}
                   </button>
                 </div>
-              </div>
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* Confirmation popup – standalone modal (no DebugPizzaOverlay) */}
-      {showConfirm && (
-        <>
-          <div
-            className="addrModal-backdrop"
-            onClick={() => setShowConfirm(false)}
-          />
-
-          <div
-            className="addrModal-root"
-            role="dialog"
-            aria-modal="true"
-            aria-label="Address details confirmation"
-            onClick={() => setShowConfirm(false)}
-          >
-            <div
-              className="confirmCard"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <div className="confirmTitle">ADDRESS DETAILS</div>
-              <div className="confirmBody">
-                <div className="row">
-                  <div className="k">Address Type:</div>
-                  <div className="v">{addrType || "Not provided"}</div>
-                </div>
-                <div className="row">
-                  <div className="k">Street Address:</div>
-                  <div className="v">{street || "Not provided"}</div>
-                </div>
-                <div className="row">
-                  <div className="k">Suite/Apt #:</div>
-                  <div className="v">{suite || "NONE"}</div>
-                </div>
-                <div className="row">
-                  <div className="k">City:</div>
-                  <div className="v">{city || "Not provided"}</div>
-                </div>
-                <div className="row">
-                  <div className="k">Province:</div>
-                  <div className="v">{province || "Not provided"}</div>
-                </div>
-                <div className="row">
-                  <div className="k">Postal Code:</div>
-                  <div className="v">{postal || "Not provided"}</div>
-                </div>
-                {confirmQuote?.tooFar && (
+                {tooFar && (
                   <div className="farNote">
                     This address is outside our regular delivery area. Please double-check the address, or
                     call us at <a href={`tel:+1${STORE_PHONE.replace(/\D/g, "")}`}>{STORE_PHONE}</a> and
@@ -662,38 +626,11 @@ export default function ServiceSelector({ onConfirmed, initialChoice = null }) {
                     </button>
                   </div>
                 )}
-
-                <div
-                  style={{
-                    marginTop: 14,
-                    display: "flex",
-                    justifyContent: "space-between",
-                    gap: 12,
-                  }}
-                >
-                  <button
-                    type="button"
-                    className="linkBtn"
-                    onClick={() => setShowConfirm(false)}
-                  >
-                    Change Address
-                  </button>
-
-                  <button
-                    type="button"
-                    className="bigRedNarrow"
-                    style={{ margin: 0, width: "auto" }}
-                    onClick={handleConfirmDelivery}
-                    disabled={!confirmQuote || !!confirmQuote.tooFar}
-                  >
-                    {confirmQuote ? "Confirm & Continue" : "Checking Address…"}
-                  </button>
-                </div>
               </div>
             </div>
-          </div>
-        </>
-      )}
+          )}
+        </div>
+      </div>
 
       <style jsx>{`
         /* Reskin note: this used to define its own --red/--maroon/--glow/
@@ -820,6 +757,18 @@ export default function ServiceSelector({ onConfirmed, initialChoice = null }) {
         .row--fee .v {
           font-weight: var(--w-bold);
           color: #000;
+        }
+        .manualBtn {
+          display: block;
+          margin: 12px auto 0;
+          font-size: var(--fs-base);
+        }
+        .pickupNote {
+          margin: 10px 0 0;
+          text-align: center;
+          font-size: var(--fs-base);
+          font-weight: var(--w-medium);
+          color: var(--text-brown);
         }
         .farNote {
           margin-top: 10px;

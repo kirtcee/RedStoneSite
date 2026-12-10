@@ -21,7 +21,7 @@ export default function ServiceGateOverlay() {
       title="Choose Carryout or Delivery"
       allergenNote={false}
     >
-      {serviceGateOpen && <ServiceSelector onConfirmed={handleGateConfirmed} />}
+      {serviceGateOpen && <ServiceSelector compact onConfirmed={handleGateConfirmed} />}
     </DebugPizzaOverlay>
   );
 }
