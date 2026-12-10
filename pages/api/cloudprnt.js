@@ -15,7 +15,9 @@ import { adminDb, adminSetupProblem } from "../../utils/firebaseAdmin";
 import { keyMatches, printerKey, MAX_ATTEMPTS } from "../../utils/printerServer";
 import { ticketPng, ticketText, testPng, testText } from "../../utils/kitchenTicket";
 
-const MEDIA = ["image/png", "text/plain"];
+// Only the picture: it's the ticket design. (Plain text was a fallback, but
+// it prints a bare-looking ticket with no bold or big type.)
+const MEDIA = ["image/png"];
 const STATUS_WRITE_EVERY_MS = 30000; // don't write the printer's status on every check
 
 const decode = (s) => {

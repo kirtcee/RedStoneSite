@@ -41,13 +41,21 @@ const ago = (ms) => {
 const clockSec = (ms) =>
   new Date(ms).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", second: "2-digit", timeZone: "America/Toronto" });
 // one line of Printer activity, in plain words
+// who took a ticket: the Pi bridge, the kitchen app, or the Star's own CloudPRNT
+function printedBy(by) {
+  const b = String(by || "");
+  if (b.startsWith("pi:")) return "the printer bridge (Pi)";
+  if (b.startsWith("app:")) return "the kitchen tablet (Bluetooth)";
+  return "the Star printer's own CloudPRNT (network)";
+}
+
 function activityText(e) {
   const what = e.kind === "test" ? "test ticket" : "order ticket";
   switch (e.what) {
     case "offered":
       return `Printer checked in. A ${what} was waiting.`;
     case "sent":
-      return `Sent the ${what} to ${String(e.by || "").startsWith("app:") ? "the kitchen tablet (Bluetooth)" : "the printer"} (${e.type === "text/plain" ? "plain text" : "picture"}, ${Math.round((e.bytes || 0) / 1024)} KB).`;
+      return `Sent the ${what} to ${printedBy(e.by)} (${e.type === "text/plain" ? "plain text" : "picture"}, ${Math.round((e.bytes || 0) / 1024)} KB).`;
     case "result":
       return String(e.code || "").startsWith("2") ? "Printer says: printed OK." : `Printer says it couldn't print: ${e.code}`;
     case "taken":
