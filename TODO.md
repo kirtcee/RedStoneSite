@@ -150,12 +150,12 @@ Domains → DNS, find the email records (MX / TXT) — **never touch those**.
 
 ---------------------------------------------------------------------------
 ## 3. Later (not needed for launch)
+---------------------------------------------------------------------------
 - [ ] **More locations: bring back the carryout map.** The Carryout or
       Delivery popup used to show a map of the store before "Continue for
       carryout"; it was taken out to make carryout one tap. With more than one
       store, show the map again so customers pick which store to pick up from
       (the map code is still in `components/ServiceSelector.js`, StoreMap).
----------------------------------------------------------------------------
 - [ ] **Kitchen display screen (KDS)**: a TV in the kitchen showing accepted
       orders only (`/kitchen/display`), big tickets, due timers; receipts then
       mainly for deliveries. TV 32"–43" + a mini PC running Chrome.
