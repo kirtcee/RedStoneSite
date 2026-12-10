@@ -14,7 +14,7 @@ import { useEffect, useRef, useState } from "react";
 import { auth } from "../utils/firebaseConfig";
 import KitchenSheet from "./KitchenSheet";
 import { startRing } from "../utils/kitchenSounds";
-import { kitchenApp, appStatus, appPairedPrinters, APP_DOWNLOAD_URL } from "../utils/kitchenApp";
+import { kitchenApp, appStatus, appPairedPrinters, appHasSavedLogin, appForgetLogin, APP_DOWNLOAD_URL } from "../utils/kitchenApp";
 
 async function printerApi(action, extra = {}) {
   const idToken = await auth.currentUser?.getIdToken();
@@ -443,6 +443,31 @@ export default function KitchenSettings({ open, onClose, alertsEnabled, onEnable
                   Change
                 </button>
               </div>
+              {typeof kitchenApp()?.hasSavedLogin === "function" && (
+                <div className="set-row">
+                  <span className="set-row__text">
+                    <span className="set-row__label">Saved password</span>
+                    <span className="set-row__sub">
+                      {appHasSavedLogin()
+                        ? "This tablet signs in by itself."
+                        : "Not saved. It's saved the next time someone signs in with \"Remember on this tablet\" ticked."}
+                    </span>
+                  </span>
+                  {appHasSavedLogin() && (
+                    <button
+                      type="button"
+                      className="set-btn"
+                      onClick={() => {
+                        appForgetLogin();
+                        setApp(appStatus());
+                        setNote({ ok: true, text: "Saved password removed from this tablet." });
+                      }}
+                    >
+                      Forget
+                    </button>
+                  )}
+                </div>
+              )}
             </div>
           </section>
         ) : (

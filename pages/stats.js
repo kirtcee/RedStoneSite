@@ -363,7 +363,12 @@ export default function StatsPage() {
         <title>Red Stone Pizza | Sales Stats</title>
       </Head>
       <div className="st-top">
-        <h1>Sales Stats</h1>
+        <div className="st-title">
+          <button type="button" className="st-back" onClick={() => router.push("/kitchen")}>
+            ‹ Kitchen
+          </button>
+          <h1>Sales Stats</h1>
+        </div>
         <div className="st-ranges" role="radiogroup" aria-label="Time period">
           {RANGES.map((r) => (
             <button
@@ -486,6 +491,11 @@ export default function StatsPage() {
           color: var(--st-ink);
         }
         .st-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+        .st-title { display: flex; align-items: center; gap: 14px; }
+        .st-back {
+          padding: 10px 18px; border: 0; border-radius: 999px; background: var(--st-ink); color: #fff;
+          font: inherit; font-size: 18px; font-weight: 700; cursor: pointer;
+        }
         .st h1 { margin: 0; font-size: 28px; font-family: var(--font-plain); text-transform: none; }
         .st-ranges { display: flex; flex-wrap: wrap; gap: 6px; }
         .st-ranges button {

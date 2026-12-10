@@ -21,6 +21,7 @@ import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.graphics.Bitmap
 import android.widget.EditText
 import android.widget.FrameLayout
 import kotlinx.coroutines.CoroutineScope
@@ -39,6 +40,8 @@ import org.json.JSONObject
 class MainActivity : Activity() {
     private lateinit var web: WebView
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    // the page showing now (the saved password is only given to the kitchen site itself)
+    @Volatile private var pageUrl: String = ""
 
     companion object {
         const val DEFAULT_SITE = "https://redstonepizza.net/kitchen"
@@ -71,6 +74,9 @@ class MainActivity : Activity() {
                 // tel: (Call button) and other apps' links
                 try { startActivity(Intent(Intent.ACTION_VIEW, url)) } catch (_: Exception) {}
                 return true
+            }
+            override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
+                pageUrl = url ?: ""
             }
             override fun onReceivedError(view: WebView, req: WebResourceRequest, err: WebResourceError) {
                 if (req.isForMainFrame) showOfflinePage(err.description?.toString() ?: "")
@@ -252,6 +258,25 @@ class MainActivity : Activity() {
                 }
             }
         }
+
+        // Saved kitchen password (kitchen-login page). Only for pages on the
+        // same https site as the kitchen address set in this app.
+        private fun onKitchenSite(): Boolean {
+            val page = Uri.parse(pageUrl)
+            val site = Uri.parse(Prefs.siteUrl(this@MainActivity))
+            return page.scheme == "https" && !page.host.isNullOrEmpty() && page.host == site.host
+        }
+
+        @JavascriptInterface fun savedLogin(): String =
+            if (onKitchenSite()) SavedLogin.load(this@MainActivity) else ""
+
+        @JavascriptInterface fun hasSavedLogin(): Boolean = SavedLogin.has(this@MainActivity)
+
+        @JavascriptInterface fun saveLogin(password: String) {
+            if (onKitchenSite()) SavedLogin.save(this@MainActivity, password)
+        }
+
+        @JavascriptInterface fun forgetLogin() = SavedLogin.forget(this@MainActivity)
 
         @JavascriptInterface fun changeSiteUrl() = runOnUiThread { askSiteUrl(first = false) }
 

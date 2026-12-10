@@ -1,20 +1,29 @@
 // components/KitchenPastOrders.js
 //
-// The kitchen's "Past Orders" panel: completed orders, newest first, with a
-// search box (customer name, phone number, or order number). For "where's
-// my order?" calls and refunds. Each order can be opened to see its items,
-// reprinted, or put back on the live board ("Reopen").
+// The kitchen's "Order History" panel: completed orders for a chosen day or
+// period, newest first, with totals (orders and money, split by how they
+// paid) and a search box (customer name, phone number, or order number).
+// For "where's my order?" calls, refunds and cashing out. Each order can be
+// opened to see its items, reprinted, or put back on the live board.
 //
-// Loads the latest 100 completed orders; "Load More" fetches 100 more.
+// Loads up to 300 orders for the period; "Load More" fetches 300 more.
 // Uses the same Firestore index as the live board (completed + createdAt).
 import { cancelReasonLabel } from "../utils/cancelReasons";
 import { useEffect, useMemo, useState } from "react";
-import { collection, onSnapshot, orderBy, query, where, limit, doc, updateDoc } from "firebase/firestore";
+import { collection, onSnapshot, orderBy, query, where, limit, doc, updateDoc, Timestamp } from "firebase/firestore";
+import { torontoParts, torontoToDate, addDays } from "../utils/storeHours";
 import { db } from "../utils/firebaseConfig";
 import { orderRef } from "../utils/orderText";
 import { formatMoney } from "./Pricing";
 
-const PAGE = 100;
+const PAGE = 300;
+// first day and the day after the last (Toronto dates)
+const RANGES = [
+  { key: "today", label: "Today", from: 0, to: 1 },
+  { key: "yesterday", label: "Yesterday", from: -1, to: 0 },
+  { key: "7", label: "Last 7 Days", from: -6, to: 1 },
+  { key: "30", label: "Last 30 Days", from: -29, to: 1 },
+];
 const digits = (s) => String(s || "").replace(/\D/g, "");
 
 function when(ts) {
@@ -37,11 +46,23 @@ export default function KitchenPastOrders({ open, onClose, describeItem, onPrint
   const [error, setError] = useState(null);
   const [search, setSearch] = useState("");
   const [expanded, setExpanded] = useState(null);
+  const [rangeKey, setRangeKey] = useState("today");
+  const range = RANGES.find((r) => r.key === rangeKey) || RANGES[0];
+  const today = open ? torontoParts().date : "";
 
   useEffect(() => {
-    if (!open) return undefined;
+    if (!open || !today) return undefined;
     setLoading(true);
-    const q = query(collection(db, "orders"), where("completed", "==", true), orderBy("createdAt", "desc"), limit(count));
+    const start = Timestamp.fromDate(torontoToDate(addDays(today, range.from), "00:00"));
+    const end = Timestamp.fromDate(torontoToDate(addDays(today, range.to), "00:00"));
+    const q = query(
+      collection(db, "orders"),
+      where("completed", "==", true),
+      where("createdAt", ">=", start),
+      where("createdAt", "<", end),
+      orderBy("createdAt", "desc"),
+      limit(count)
+    );
     return onSnapshot(
       q,
       (snap) => {
@@ -55,7 +76,7 @@ export default function KitchenPastOrders({ open, onClose, describeItem, onPrint
         setLoading(false);
       }
     );
-  }, [open, count]);
+  }, [open, count, today, range.from, range.to]);
 
   const results = useMemo(() => {
     const t = search.trim().toLowerCase();
@@ -68,6 +89,28 @@ export default function KitchenPastOrders({ open, onClose, describeItem, onPrint
         o.id.toLowerCase().includes(t)
     );
   }, [orders, search]);
+
+  // totals for what's listed (cancelled orders don't count)
+  const totals = useMemo(() => {
+    const t = { count: 0, cents: 0, online: 0, onlineCount: 0, person: 0, personCount: 0, cancelled: 0 };
+    for (const o of results) {
+      if (o.cancelled) {
+        t.cancelled += 1;
+        continue;
+      }
+      const c = o.totalCents || 0;
+      t.count += 1;
+      t.cents += c;
+      if (o.paid) {
+        t.online += c;
+        t.onlineCount += 1;
+      } else {
+        t.person += c;
+        t.personCount += 1;
+      }
+    }
+    return t;
+  }, [results]);
 
   const reopen = async (o) => {
     if (!window.confirm(`Put the order for ${o.contact?.name || "this customer"} back on the live board?`)) return;
@@ -82,12 +125,50 @@ export default function KitchenPastOrders({ open, onClose, describeItem, onPrint
 
   return (
     <div className="po-backdrop" onClick={onClose}>
-      <div className="po" role="dialog" aria-label="Past orders" onClick={(e) => e.stopPropagation()}>
+      <div className="po" role="dialog" aria-label="Order history" onClick={(e) => e.stopPropagation()}>
         <div className="po-head">
-          <h2>Past Orders</h2>
+          <h2>Order History</h2>
           <button type="button" className="po-close" onClick={onClose} aria-label="Close">
             ✕
           </button>
+        </div>
+        <div className="po-ranges" role="radiogroup" aria-label="Which days">
+          {RANGES.map((r) => (
+            <button
+              key={r.key}
+              type="button"
+              role="radio"
+              aria-checked={r.key === rangeKey}
+              className={r.key === rangeKey ? "is-on" : ""}
+              onClick={() => {
+                setRangeKey(r.key);
+                setCount(PAGE);
+                setExpanded(null);
+              }}
+            >
+              {r.label}
+            </button>
+          ))}
+        </div>
+        <div className="po-totals">
+          <div className="po-total">
+            <span>Orders</span>
+            <strong>{loading ? "..." : totals.count}</strong>
+          </div>
+          <div className="po-total">
+            <span>Total</span>
+            <strong>{loading ? "..." : formatMoney(totals.cents)}</strong>
+          </div>
+          <div className="po-total">
+            <span>Paid Online</span>
+            <strong>{loading ? "..." : formatMoney(totals.online)}</strong>
+            <small>{totals.onlineCount} order{totals.onlineCount === 1 ? "" : "s"}</small>
+          </div>
+          <div className="po-total">
+            <span>Paid in Person</span>
+            <strong>{loading ? "..." : formatMoney(totals.person)}</strong>
+            <small>{totals.personCount} order{totals.personCount === 1 ? "" : "s"}</small>
+          </div>
         </div>
         <input
           className="po-search"
@@ -101,7 +182,9 @@ export default function KitchenPastOrders({ open, onClose, describeItem, onPrint
             ? "Loading..."
             : error
             ? error
-            : `${results.length} of the last ${orders.length} completed orders`}
+            : `${search.trim() ? `${results.length} of ${orders.length}` : orders.length} completed order${orders.length === 1 ? "" : "s"}${
+                totals.cancelled ? ` (${totals.cancelled} cancelled, not in the totals)` : ""
+              }. Orders still on the board aren't counted until they're picked up or out for delivery.`}
         </div>
 
         <div className="po-list">
@@ -207,7 +290,21 @@ export default function KitchenPastOrders({ open, onClose, describeItem, onPrint
           font-size: 18px;
         }
         .po-search:focus { outline: none; border-color: #111; }
-        .po-note { margin: 0 0 10px; color: #555; font-size: 15px; }
+        .po-note { margin: 0 0 10px; color: #555; font-size: 16px; }
+        .po-ranges { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 10px; }
+        .po-ranges button {
+          padding: 9px 16px; border: 1px solid #bbb; border-radius: 999px; background: #fff;
+          font: inherit; font-size: 17px; font-weight: 700; cursor: pointer; color: #111;
+        }
+        .po-ranges button.is-on { background: #111; border-color: #111; color: #fff; }
+        .po-totals { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+        .po-total {
+          display: flex; flex-direction: column; gap: 2px; padding: 12px 14px;
+          border: 1px solid #e3e3e3; border-radius: 12px; background: #fafafa;
+        }
+        .po-total span { font-size: 16px; font-weight: 700; color: #555; }
+        .po-total strong { font-size: 28px; line-height: 1.15; }
+        .po-total small { font-size: 15px; color: #666; }
         .po-row { border-top: 1px solid #e5e5e5; }
         .po-row__main {
           display: grid;
@@ -248,6 +345,7 @@ export default function KitchenPastOrders({ open, onClose, describeItem, onPrint
           .po-row__main { grid-template-columns: 1fr auto 20px; }
           .po-row__phone, .po-row__svc, .po-row__pay { display: none; }
           .po-row__when { grid-column: 1 / 2; font-size: 14px; }
+          .po-totals { grid-template-columns: repeat(2, minmax(0, 1fr)); }
         }
       `}</style>
     </div>

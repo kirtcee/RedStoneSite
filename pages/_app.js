@@ -31,7 +31,7 @@ function RootApp({ Component, pageProps }) {
   useEffect(() => {
     if (router.isReady) initAnalytics(router.pathname);
   }, [router.isReady, router.pathname]);
-  const isStaffPage = router.pathname.startsWith("/kitchen");
+  const isStaffPage = /^\/(kitchen|stats)/.test(router.pathname);
   const [editingItem, setEditingItem] = useState(null);
 
   // Pages that render the two-column layout with the Order Settings aside

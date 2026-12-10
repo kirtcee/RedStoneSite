@@ -32,3 +32,30 @@ export function pokeAppPrinter() {
     kitchenApp()?.pokePrinter();
   } catch {}
 }
+
+// The kitchen password saved in the app (Android secure storage), so staff
+// don't type it every time. Empty string when none, or outside the app.
+export function appSavedLogin() {
+  try {
+    return kitchenApp()?.savedLogin?.() || "";
+  } catch {
+    return "";
+  }
+}
+export function appSaveLogin(password) {
+  try {
+    kitchenApp()?.saveLogin?.(password);
+  } catch {}
+}
+export function appForgetLogin() {
+  try {
+    kitchenApp()?.forgetLogin?.();
+  } catch {}
+}
+export function appHasSavedLogin() {
+  try {
+    return !!kitchenApp()?.hasSavedLogin?.();
+  } catch {
+    return false;
+  }
+}

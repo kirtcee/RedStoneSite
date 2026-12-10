@@ -521,13 +521,13 @@ export default function KitchenDashboard() {
           <nav className="kh-drawer" onClick={(e) => e.stopPropagation()}>
             <div className="kh-drawer__title">Kitchen</div>
             <button type="button" onClick={() => { setShowMenu(false); setShowPast(true); }}>
-              Past Orders
-            </button>
-            <button type="button" onClick={() => { setShowMenu(false); window.open("/stats", "_blank"); }}>
-              Stats
+              Order History
             </button>
             <button type="button" onClick={() => { setShowMenu(false); setShowSettings(true); }}>
               Settings
+            </button>
+            <button type="button" onClick={() => { setShowMenu(false); router.push("/stats"); }}>
+              Stats
             </button>
             <button type="button" className="kh-drawer__close" onClick={() => setShowMenu(false)}>
               Close

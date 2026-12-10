@@ -1,28 +1,79 @@
 // pages/kitchen-login.js
-import { useState } from "react";
+//
+// The kitchen's shared staff password. In the Red Stone Kitchen app the
+// password can be remembered on the tablet (utils/kitchenApp.js), and then
+// this page signs in by itself.
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/router";
-import { signInWithEmailAndPassword } from "firebase/auth";
+import { onAuthStateChanged, signInWithEmailAndPassword } from "firebase/auth";
 import { auth } from "../utils/firebaseConfig";
 import { STAFF_EMAIL } from "../utils/kitchenAuth";
+import { kitchenApp, appSavedLogin, appSaveLogin, appForgetLogin } from "../utils/kitchenApp";
+
+const WRONG = ["auth/wrong-password", "auth/invalid-credential", "auth/invalid-login-credentials", "auth/user-not-found"];
 
 export default function KitchenLogin() {
   const router = useRouter();
   const [password, setPassword] = useState("");
   const [error, setError] = useState(null);
   const [submitting, setSubmitting] = useState(false);
+  const [inApp, setInApp] = useState(false);
+  const [remember, setRemember] = useState(true);
+  const [autoTrying, setAutoTrying] = useState(false);
+  const tried = useRef(false);
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    if (!password || submitting) return;
+  // already signed in: straight to the kitchen
+  useEffect(
+    () =>
+      onAuthStateChanged(auth, (user) => {
+        if (user && user.email === STAFF_EMAIL) router.replace("/kitchen");
+      }),
+    [router]
+  );
+
+  const signIn = async (pw, { saved = false } = {}) => {
     setSubmitting(true);
     setError(null);
     try {
-      await signInWithEmailAndPassword(auth, STAFF_EMAIL, password);
-      router.push("/kitchen");
+      await signInWithEmailAndPassword(auth, STAFF_EMAIL, pw);
+      if (kitchenApp()) {
+        if (remember || saved) appSaveLogin(pw);
+        else appForgetLogin();
+      }
+      router.replace("/kitchen");
     } catch (e) {
-      setError("Incorrect password.");
+      const wrong = WRONG.includes(e?.code);
+      if (saved && wrong) appForgetLogin(); // the password was changed: type the new one
+      setError(
+        wrong
+          ? saved
+            ? "The saved password didn't work. Type the new one."
+            : "Incorrect password."
+          : "Couldn't sign in. Check the wifi and try again."
+      );
       setSubmitting(false);
+      setAutoTrying(false);
     }
+  };
+
+  // in the app with a saved password: sign in without typing
+  useEffect(() => {
+    if (tried.current) return;
+    tried.current = true;
+    if (!kitchenApp()) return;
+    setInApp(true);
+    const saved = appSavedLogin();
+    if (saved) {
+      setAutoTrying(true);
+      signIn(saved, { saved: true });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    if (!password || submitting) return;
+    signIn(password);
   };
 
   return (
@@ -30,20 +81,36 @@ export default function KitchenLogin() {
       <form className="kitchen-login__card" onSubmit={handleSubmit}>
         <div className="kitchen-login__header">Kitchen Staff Login</div>
         <div className="kitchen-login__body">
-          <label className="kitchen-login__label">
-            Staff Password
-            <input
-              type="password"
-              autoFocus
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              className="kitchen-login__input"
-            />
-          </label>
-          {error && <div className="kitchen-login__error">{error}</div>}
-          <button type="submit" disabled={submitting} className="kitchen-login__submit">
-            {submitting ? "Signing In…" : "Sign In"}
-          </button>
+          {autoTrying ? (
+            <div className="kitchen-login__auto">Signing in with the saved password...</div>
+          ) : (
+            <>
+              {/* lets the browser's password manager save it for this account */}
+              <input type="text" name="username" autoComplete="username" value={STAFF_EMAIL} readOnly hidden />
+              <label className="kitchen-login__label">
+                Staff Password
+                <input
+                  type="password"
+                  name="password"
+                  autoComplete="current-password"
+                  autoFocus
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  className="kitchen-login__input"
+                />
+              </label>
+              {inApp && (
+                <label className="kitchen-login__remember">
+                  <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
+                  Remember on this tablet
+                </label>
+              )}
+              {error && <div className="kitchen-login__error">{error}</div>}
+              <button type="submit" disabled={submitting} className="kitchen-login__submit">
+                {submitting ? "Signing In..." : "Sign In"}
+              </button>
+            </>
+          )}
         </div>
       </form>
 
@@ -86,19 +153,28 @@ export default function KitchenLogin() {
         .kitchen-login__label {
           display: grid;
           gap: 6px;
-          font-size: 13px;
+          font-size: 18px;
           font-weight: 700;
           color: #333;
         }
+        .kitchen-login__remember {
+          display: flex;
+          align-items: center;
+          gap: 10px;
+          font-size: 18px;
+          color: #333;
+        }
+        .kitchen-login__remember input { width: 22px; height: 22px; }
+        .kitchen-login__auto { font-size: 18px; color: #333; }
         .kitchen-login__input {
           padding: 10px 12px;
           border-radius: 6px;
           border: 1px solid #ccc;
-          font-size: 15px;
+          font-size: 18px;
         }
         .kitchen-login__error {
           color: #b00020;
-          font-size: 13px;
+          font-size: 18px;
           font-weight: 600;
         }
         .kitchen-login__submit {
@@ -108,6 +184,7 @@ export default function KitchenLogin() {
           padding: 10px 14px;
           border-radius: 6px;
           font-weight: 700;
+          font-size: 18px;
           cursor: pointer;
         }
         .kitchen-login__submit:disabled {
