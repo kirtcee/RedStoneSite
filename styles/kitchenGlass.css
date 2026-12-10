@@ -246,3 +246,16 @@ html .kitchen.kitchen--glass .ks__head { border-color: rgba(11, 31, 68, 0.08); }
 html .kitchen.kitchen--glass .kco-reason,
 html .kitchen.kitchen--glass .kco-yes,
 html .kitchen.kitchen--glass .kco-no { border-radius: 999px; }
+
+/* Kitchen, login and stats pages: no blue flash when something is tapped
+   (Android's tap highlight). A quick darken while pressed shows the tap
+   landed instead. */
+.staff-shell,
+.staff-shell * {
+  -webkit-tap-highlight-color: transparent;
+}
+.staff-shell button:active,
+.staff-shell [role="button"]:active,
+.staff-shell a:active {
+  filter: brightness(0.9);
+}

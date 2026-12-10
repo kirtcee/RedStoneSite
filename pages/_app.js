@@ -100,7 +100,7 @@ function RootApp({ Component, pageProps }) {
     return (
       <>
         {siteHead}
-        <main id="page" className="page-shell">
+        <main id="page" className="page-shell staff-shell">
           <Component {...pageProps} />
         </main>
       </>
