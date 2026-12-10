@@ -26,6 +26,10 @@ export default function Home() {
           <span className="order-or" aria-hidden="true">or</span>
           <Link href="/order?method=carryout" className="button start-btn">Carryout</Link>
         </div>
+        {/* a quieter second option for people used to the printed menu */}
+        <div className="paper-row paper-row--desktop">
+          <Link href="/paper-menu" className="paper-link">View our paper menu</Link>
+        </div>
 
         <div className="mobile-start-row">
           {/* tells first-time visitors where to begin */}
@@ -36,6 +40,7 @@ export default function Home() {
             </svg>
           </p>
           <Link href="/order" className="button mobile-start-btn">Order Online</Link>
+          <Link href="/paper-menu" className="paper-link">View our paper menu</Link>
         </div>
 
         {/* ===== Deals collage ===== */}
@@ -180,6 +185,26 @@ export default function Home() {
           outline: 2px dotted #d0343e;
           outline-offset: 2px;
         }
+        /* "View our paper menu": a plain underlined link, clearly second to
+           the order buttons so it doesn't pull people out of ordering */
+        .paper-row {
+          margin: -10px 0 22px;
+          text-align: center;
+        }
+        .home :global(.paper-link) {
+          display: inline-block;
+          margin-top: 12px;
+          padding: 6px 10px;
+          font-family: var(--font-display);
+          text-transform: uppercase;
+          font-size: var(--fs-md);
+          color: #000;
+          text-decoration: underline;
+          text-underline-offset: 4px;
+        }
+        .paper-row :global(.paper-link) {
+          margin-top: 0;
+        }
         .order-or {
           font-family: var(--font-face);
           color: #a9a9a9;
@@ -278,6 +303,7 @@ export default function Home() {
 
         @media (max-width: 640px) {
           .start-row { display: none; }
+          .paper-row--desktop { display: none; }
           .mobile-start-row { display: block; }
           .deals-right { grid-template-columns: 1fr; row-gap: 12px; }
           .tile-577x519 { aspect-ratio: 4 / 3; } /* a bit taller on phones */
