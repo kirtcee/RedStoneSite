@@ -157,9 +157,9 @@ export const PRICES = {
     // "other" bucket varies by item — see priceDrinkItem below.
   },
 
-  // Gluten Free crust: single 13" size. $1.00/topping flat from 1-4 toppings
-  // (12.99/13.99/14.99/15.99), then $1.75/topping beyond 4.
-  glutenFree: { base1: 1299, perToppingUpTo4: 100, base4: 1599, extra: 175 },
+  // Gluten Free crust: single 13" size (paper menu): 1 topping $13.99,
+  // up to 4 toppings $15.99, each topping after that $1.99
+  glutenFree: { base1: 1399, base4: 1599, extra: 199 },
 
   dairyFreeCheese: 300,
   altBase: 100, // any base other than plain Pizza Sauce (Garlic, BBQ, Butter Chicken, Shahi Paneer)
@@ -300,12 +300,12 @@ export function priceSignature(sizeKeyUI) {
   return PRICES.signature[bucket] || 0;
 }
 
-// Gluten Free crust: single size, flat $1.00/topping from 1-4 toppings
-// (12.99/13.99/14.99/15.99), then $1.75/topping beyond 4.
+// Gluten Free crust: single size. $13.99 with 1 topping, $15.99 with 2 to 4,
+// then $1.99 for each topping after 4 (paper menu).
 export function priceGlutenFree(weightedCount) {
   const cfg = PRICES.glutenFree;
   if (weightedCount <= 1) return cfg.base1;
-  if (weightedCount <= 4) return cfg.base1 + (weightedCount - 1) * cfg.perToppingUpTo4;
+  if (weightedCount <= 4) return cfg.base4; // 2 to 4 toppings
   return cfg.base4 + (weightedCount - 4) * cfg.extra;
 }
 
