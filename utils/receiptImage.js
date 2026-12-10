@@ -2,43 +2,67 @@
 //
 // Draws a receipt as a black-and-white PNG for the Star printer (CloudPRNT,
 // pages/api/cloudprnt.js), using only Node's built-in zlib. Letters come
-// from utils/receiptFont.js (made by scripts/receipt-font.py).
+// from utils/receiptFont.js (made by scripts/receipt-font.py): Inter, in a
+// regular and a bold weight, each letter its own width.
 //
 //   const r = new Receipt();
-//   r.text("CARRYOUT", { size: "xl", align: "center", invert: true });
-//   r.wrap("LEFT HALF: Mushroom, Green Pepper", { indent: 2 });
-//   r.rule(); r.gap(20);
+//   r.text("Red Stone Pizza", { size: "lg", bold: true, align: "center" });
+//   r.wrap("LEFT HALF: Mushroom, Green Pepper", { indent: 1 });
+//   r.pair("1x Large Pizza", "$18.99", { bold: true });
+//   r.rule({ dashed: true }); r.gap(20);
 //   const png = r.png();
 import zlib from "zlib";
 import { RECEIPT_FONT } from "./receiptFont";
 
 export const PAPER_DOTS = 576; // 72 mm printable at 203 dpi (80 mm paper)
-const MARGIN = 8;
+const MARGIN = 10;
+const INDENT = 22; // dots per indent step
+const WIDTH = PAPER_DOTS - MARGIN * 2;
 
 // letters the font doesn't have -> close plain ones
-const SWAPS = { "×": "x", "’": "'", "‘": "'", "“": '"', "”": '"', "–": "-", "—": "-", "•": "*", "…": "...", "é": "e", "è": "e", "ê": "e", "à": "a", "ç": "c", "ô": "o", "ü": "u", "ñ": "n", "°": " " };
-export const plain = (s) =>
-  String(s ?? "")
-    .normalize("NFC")
-    .replace(/[^\x20-\x7e]/g, (c) => SWAPS[c] ?? (c.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^\x20-\x7e]/g, "") || "?"));
+const SWAPS = { "−": "-", "\u00a0": " ", "\t": " " };
 
-const glyphs = {};
-function font(size) {
-  if (!glyphs[size]) {
-    const f = RECEIPT_FONT[size];
-    glyphs[size] = { ...f, bytes: Buffer.from(f.data, "base64"), rowBytes: Math.ceil(f.w / 8) };
+const fonts = {};
+function font(size, bold) {
+  const name = size + (bold ? "b" : "");
+  if (!fonts[name]) {
+    const f = RECEIPT_FONT[name];
+    const index = new Map([...f.chars].map((c, i) => [c, i]));
+    fonts[name] = { ...f, index, bytes: Buffer.from(f.data, "base64"), rowBytes: Math.ceil(f.bw / 8) };
   }
-  return glyphs[size];
+  return fonts[name];
 }
-export const charsPerLine = (size, indent = 0) => Math.floor((PAPER_DOTS - MARGIN * 2) / font(size).w) - indent;
 
-// word-wrap to n letters per line (long words are split)
-export function wrapText(s, n) {
+export function plain(s, size = "md") {
+  const f = font(size, false);
+  return [...String(s ?? "").normalize("NFC")]
+    .map((c) => {
+      if (f.index.has(c)) return c;
+      if (SWAPS[c] != null) return SWAPS[c];
+      const base = c.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+      return [...base].every((x) => f.index.has(x)) && base ? base : "?";
+    })
+    .join("");
+}
+
+// how many dots wide a line of text is
+export function measure(s, { size = "md", bold = false } = {}) {
+  const f = font(size, bold);
+  let w = 0;
+  for (const c of plain(s, size)) w += f.adv[f.index.get(c)] || 0;
+  return w;
+}
+
+// word-wrap to a width in dots (long words are split)
+export function wrapWidth(s, maxW, opts = {}) {
   const out = [];
-  for (const para of plain(s).split("\n")) {
+  const fits = (t) => measure(t, opts) <= maxW;
+  for (const para of plain(s, opts.size).split("\n")) {
     let line = "";
     for (let word of para.split(/\s+/).filter(Boolean)) {
-      while (word.length > n) {
+      while (!fits(word)) {
+        let n = word.length - 1;
+        while (n > 1 && !fits(word.slice(0, n))) n--;
         if (line) {
           out.push(line);
           line = "";
@@ -47,7 +71,7 @@ export function wrapText(s, n) {
         word = word.slice(n);
       }
       if (!line) line = word;
-      else if (line.length + 1 + word.length <= n) line += " " + word;
+      else if (fits(line + " " + word)) line += " " + word;
       else {
         out.push(line);
         line = word;
@@ -58,71 +82,106 @@ export function wrapText(s, n) {
   return out;
 }
 
+// plain-text helpers (ticketText): letters per line for a fixed-width printer font
+export const charsPerLine = () => 48;
+export function wrapText(s, n) {
+  const out = [];
+  for (const para of String(s ?? "").split("\n")) {
+    let line = "";
+    for (let word of para.split(/\s+/).filter(Boolean)) {
+      while (word.length > n) {
+        if (line) out.push(line), (line = "");
+        out.push(word.slice(0, n));
+        word = word.slice(n);
+      }
+      if (!line) line = word;
+      else if (line.length + 1 + word.length <= n) line += " " + word;
+      else out.push(line), (line = word);
+    }
+    out.push(line);
+  }
+  return out;
+}
+
 export class Receipt {
   constructor() {
     this.rows = []; // each row: Uint8Array(PAPER_DOTS), 1 = black
   }
+
   blank(n) {
     for (let i = 0; i < n; i++) this.rows.push(new Uint8Array(PAPER_DOTS));
   }
+
   gap(n = 12) {
     this.blank(n);
     return this;
   }
-  rule({ thick = 2, dashed = false } = {}) {
-    this.blank(8);
+
+  rule({ thick = 2, dashed = true, space = 10 } = {}) {
+    this.blank(space);
     for (let t = 0; t < thick; t++) {
       const row = new Uint8Array(PAPER_DOTS);
-      for (let x = MARGIN; x < PAPER_DOTS - MARGIN; x++) if (!dashed || x % 12 < 7) row[x] = 1;
+      for (let x = MARGIN; x < PAPER_DOTS - MARGIN; x++) if (!dashed || x % 14 < 8) row[x] = 1;
       this.rows.push(row);
     }
-    this.blank(8);
+    this.blank(space);
     return this;
   }
-  // one line of text (cut off if too long). invert = white letters on a black bar.
-  text(s, { size = "md", align = "left", indent = 0, invert = false } = {}) {
-    const f = font(size);
-    const str = plain(s).slice(0, charsPerLine(size));
-    const width = str.length * f.w;
-    let x0 = MARGIN + indent * f.w;
-    if (align === "center") x0 = Math.floor((PAPER_DOTS - width) / 2);
-    if (align === "right") x0 = PAPER_DOTS - MARGIN - width;
-    const pad = invert ? 4 : 0;
-    for (let y = -pad; y < f.h + pad; y++) {
-      const row = new Uint8Array(PAPER_DOTS);
-      if (invert) {
-        const from = align === "center" || width > PAPER_DOTS - 2 * MARGIN - 20 ? MARGIN : x0 - 8;
-        const to = align === "center" ? PAPER_DOTS - MARGIN : Math.min(PAPER_DOTS - MARGIN, x0 + width + 8);
-        for (let x = from; x < to; x++) row[x] = 1;
-      }
-      if (y >= 0 && y < f.h) {
-        for (let i = 0; i < str.length; i++) {
-          const code = str.charCodeAt(i) - 32;
-          const base = (code * f.h + y) * f.rowBytes;
-          for (let gx = 0; gx < f.w; gx++) {
-            const on = (f.bytes[base + (gx >> 3)] >> (7 - (gx & 7))) & 1;
-            const x = x0 + i * f.w + gx;
-            if (on && x >= 0 && x < PAPER_DOTS) row[x] = invert ? 0 : 1;
+
+  // draw pieces of text on one line: [{ s, x, size, bold }]
+  line(pieces, size) {
+    const h = Math.max(...pieces.map((p) => font(p.size || size, p.bold).h));
+    const rows = Array.from({ length: h }, () => new Uint8Array(PAPER_DOTS));
+    for (const p of pieces) {
+      const f = font(p.size || size, p.bold);
+      const top = h - f.h; // line the letters up at the bottom
+      let x = p.x;
+      for (const c of plain(p.s, p.size || size)) {
+        const i = f.index.get(c);
+        for (let y = 0; y < f.h; y++) {
+          const base = (i * f.h + y) * f.rowBytes;
+          const row = rows[top + y];
+          for (let gx = 0; gx < f.bw; gx++) {
+            if ((f.bytes[base + (gx >> 3)] >> (7 - (gx & 7))) & 1) {
+              const px = x - f.lead + gx;
+              if (px >= 0 && px < PAPER_DOTS) row[px] = 1;
+            }
           }
         }
+        x += f.adv[i];
       }
-      this.rows.push(row);
     }
-    if (invert) this.blank(4);
+    this.rows.push(...rows);
     return this;
   }
-  // text that wraps onto as many lines as it needs; later lines keep the indent
-  wrap(s, { size = "md", indent = 0, hang = 0, invert = false, align = "left" } = {}) {
-    const lines = wrapText(s, charsPerLine(size, indent + hang) + hang);
-    lines.forEach((l, i) => this.text(l, { size, indent: i === 0 ? indent : indent + hang, invert, align }));
+
+  // one line of text (cut off if too long)
+  text(s, { size = "md", bold = false, align = "left", indent = 0 } = {}) {
+    const left = MARGIN + indent * INDENT;
+    let str = plain(s, size);
+    while (str && measure(str, { size, bold }) > PAPER_DOTS - MARGIN - left) str = str.slice(0, -1);
+    const w = measure(str, { size, bold });
+    const x = align === "center" ? Math.floor((PAPER_DOTS - w) / 2) : align === "right" ? PAPER_DOTS - MARGIN - w : left;
+    return this.line([{ s: str, x, size, bold }], size);
+  }
+
+  // text that wraps onto as many lines as it needs (all lines keep the indent)
+  wrap(s, { size = "md", bold = false, align = "left", indent = 0 } = {}) {
+    for (const l of wrapWidth(s, WIDTH - indent * INDENT, { size, bold })) this.text(l, { size, bold, align, indent });
     return this;
   }
-  // left text and right text on one line ("Total ....... $47.32")
-  pair(left, right, { size = "md" } = {}) {
-    const n = charsPerLine(size);
-    const r = plain(right);
-    const l = plain(left).slice(0, Math.max(0, n - r.length - 1));
-    return this.text(l + " ".repeat(Math.max(1, n - l.length - r.length)) + r, { size });
+
+  // left text (wraps) and right text on the first line ("1x Large Pizza   $18.99")
+  pair(left, right, { size = "md", bold = false, rightBold = bold, indent = 0 } = {}) {
+    const rw = measure(right, { size, bold: rightBold });
+    const leftX = MARGIN + indent * INDENT;
+    const lines = wrapWidth(left, PAPER_DOTS - MARGIN - leftX - (rw ? rw + 16 : 0), { size, bold });
+    lines.forEach((l, i) => {
+      const pieces = [{ s: l, x: leftX, size, bold }];
+      if (i === 0 && right) pieces.push({ s: right, x: PAPER_DOTS - MARGIN - rw, size, bold: rightBold });
+      this.line(pieces, size);
+    });
+    return this;
   }
 
   png() {

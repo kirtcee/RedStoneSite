@@ -1,14 +1,14 @@
 // utils/kitchenTicket.js
 //
-// The printed kitchen ticket (Star printer, pages/api/cloudprnt.js): the same
-// details as the kitchen screen, laid out for an 80 mm receipt.
-//   CARRYOUT / DELIVERY in a big black bar, order number, name, phone, time,
-//   address, how they're paying, the order note, every item with its details
-//   (anything easy to miss, like CHEESE ONLY or NO SAUCE, in a black bar),
-//   item notes, the total.
-// ticketPng() is what the printer gets; ticketText() is a plain-text copy for
-// printers that can't take pictures.
-import { Receipt, wrapText, charsPerLine } from "./receiptImage";
+// The printed kitchen ticket (pages/api/cloudprnt.js, printed by the Pi
+// bridge or the Star): the same details as the kitchen screen, laid out like
+// a DoorDash ticket on 80 mm paper. Store name and order type at the top,
+// then small labels with the details under them (name, phone, time,
+// address, order number, payment), every item with its price on the right
+// and its details under it (anything easy to miss, like NO CHEESE, in bold),
+// then the money and the time it was placed and printed.
+// ticketPng() is what the printer gets; ticketText() is a plain-text copy.
+import { Receipt, wrapText } from "./receiptImage";
 import { kitchenItemLines } from "../components/KitchenItem";
 import { formatMoney } from "../components/Pricing";
 import { paymentLineFor } from "./orderRules";
@@ -26,22 +26,24 @@ function facts(order, id) {
   const when = clockText(order.pickupTime);
   const pay = order.paid
     ? order.cardStatus === "held"
-      ? "PAID BY CARD (charged on Accept)"
-      : "PAID ONLINE"
+      ? "Paid by card (charged on Accept)"
+      : "Paid online"
     : isDelivery
     ? order.doorPayment?.method === "cash"
-      ? "COLLECT: CASH AT DOOR"
+      ? "Collect: cash at door"
       : order.doorPayment?.method === "card"
-      ? "COLLECT: CARD AT DOOR"
-      : "COLLECT AT DOOR"
-    : "COLLECT: PAY AT STORE";
+      ? "Collect: card at door"
+      : "Collect at door"
+    : "Collect: pay at store";
   return {
     isDelivery,
     ref: orderRef(id),
-    timeLine: scheduled ? `SCHEDULED: ${scheduled}` : `${isDelivery ? "DELIVER BY" : "PICKUP AT"} ${when || "N/A"}`,
-    asap: !scheduled,
+    timeLabel: scheduled ? "Scheduled For" : isDelivery ? "Deliver By" : "Pickup Time",
+    timeText: scheduled || when || "N/A",
+    scheduled: !!scheduled,
     pay,
-    extra: order.fees?.tipCents > 0 || order.doorPayment ? paymentLineFor(order, formatMoney) : null,
+    // more than the line above says: a tip, or change for a bill
+    extra: order.fees?.tipCents > 0 || order.doorPayment?.cashGivenCents ? paymentLineFor(order, formatMoney) : null,
     address: isDelivery ? addressText(order.deliveryAddress) || order.location || "N/A" : null,
   };
 }
@@ -60,58 +62,76 @@ function itemBlocks(order) {
   });
 }
 
+const lineText = (l) => `${l.label ? `${l.label}: ` : ""}${l.text}`;
+
+// small label, then the detail under it
+function field(r, label, value, { size = "md", bold = false } = {}) {
+  r.text(label, { size: "sm" });
+  r.wrap(value, { size, bold });
+  r.gap(8);
+}
+
 export function ticketPng(order, id, { copy = null } = {}) {
   const f = facts(order, id);
   const r = new Receipt();
-  r.gap(6);
-  r.text(f.isDelivery ? "DELIVERY" : "CARRYOUT", { size: "xl", align: "center", invert: true });
-  r.gap(6);
-  r.text(`#${f.ref}`, { size: "lg", align: "center" });
+  r.gap(10);
+  r.text("Red Stone Pizza", { size: "xl", bold: true, align: "center" });
+  r.gap(2);
+  r.text(f.isDelivery ? "Delivery" : "Carryout", { size: "lg", align: "center" });
   if (copy) r.text(copy, { size: "sm", align: "center" });
-  r.rule({ thick: 3 });
+  r.rule();
 
-  r.wrap(order.contact?.name || "N/A", { size: "lg" });
-  r.text(order.contact?.phone || "N/A", { size: "md" });
-  r.gap(6);
-  r.wrap(f.timeLine, { size: "md", invert: !f.asap });
+  field(r, "Customer Name", order.contact?.name || "N/A", { size: "lg", bold: true });
+  field(r, "Phone", order.contact?.phone || "N/A");
+  field(r, f.timeLabel, f.timeText, { bold: f.scheduled });
   if (f.address) {
-    r.gap(4);
-    r.wrap(f.address, { size: "md" });
+    r.text("Delivery Address", { size: "sm" });
+    r.wrap(f.address);
     if (order.delivery?.minutes != null) {
       r.text(`${order.delivery.minutes} min drive${order.delivery.km ? `, ${order.delivery.km} km` : ""}`, { size: "sm" });
     }
+    r.gap(8);
   }
-  r.gap(6);
-  r.wrap(f.pay, { size: "md", invert: !order.paid });
+  field(r, "Order Number", `#${f.ref}`);
+  r.text("Payment", { size: "sm" });
+  r.wrap(f.pay, { bold: !order.paid });
   if (f.extra) r.wrap(f.extra, { size: "sm" });
+  r.gap(8);
+  const count = (order.items || []).reduce((t, it) => t + (Number(it.qty) || 1), 0);
+  field(r, "Total Items", `${count} item${count === 1 ? "" : "s"}`);
 
   if (order.orderNote) {
     r.rule();
-    r.text("ORDER NOTE", { size: "sm", invert: true });
-    r.wrap(order.orderNote, { size: "md" });
+    r.text("Order Note", { size: "sm" });
+    r.wrap(order.orderNote, { bold: true });
   }
 
-  r.rule({ thick: 3 });
-  for (const b of itemBlocks(order)) {
-    r.wrap(`${b.qty}x ${b.title.toUpperCase()}`, { size: "lg", hang: 3 });
-    for (const l of b.lines) {
-      r.wrap(`${l.label ? `${l.label}: ` : ""}${l.text}`, { size: "md", indent: 2, hang: 2, invert: l.alert });
-    }
+  r.rule();
+  itemBlocks(order).forEach((b, n) => {
+    if (n) r.rule({ space: 8 });
+    r.pair(`${b.qty}× ${b.title}`, b.price, { bold: true, rightBold: false });
+    for (const l of b.lines) r.wrap(lineText(l), { indent: 1, bold: !!l.alert });
     for (const p of b.parts) {
       const head = p.title.toLowerCase() === p.label.toLowerCase() ? p.title : `${p.label}: ${p.title}`;
-      r.wrap(`> ${head.toUpperCase()}`, { size: "md", indent: 1, hang: 2 });
-      for (const l of p.lines) {
-        r.wrap(`${l.label ? `${l.label}: ` : ""}${l.text}`, { size: "md", indent: 3, hang: 2, invert: l.alert });
-      }
+      r.wrap(head, { indent: 1, bold: true });
+      for (const l of p.lines) r.wrap(lineText(l), { indent: 2, bold: !!l.alert });
     }
-    if (b.note) r.wrap(`NOTE: ${b.note}`, { size: "md", indent: 2, hang: 2, invert: true });
-    r.rule({ dashed: true, thick: 1 });
-  }
+    if (b.note) r.wrap(`Note: ${b.note}`, { indent: 1, bold: true });
+  });
 
-  const count = (order.items || []).reduce((t, it) => t + (Number(it.qty) || 1), 0);
-  r.pair(`${count} item${count === 1 ? "" : "s"}`, `TOTAL ${order.totalCents != null ? formatMoney(order.totalCents) : "N/A"}`, { size: "md" });
-  r.gap(8);
-  r.text(`Placed ${clockText(order.createdAt) || "N/A"}  Printed ${clockNow()}`, { size: "sm", align: "center" });
+  r.rule();
+  const fees = order.fees || {};
+  r.text(`${count} total item${count === 1 ? "" : "s"}`);
+  r.gap(4);
+  if (order.discountCents > 0) r.pair("Deal savings", `-${formatMoney(order.discountCents)}`);
+  if (order.subtotalCents != null) r.pair("Subtotal", formatMoney(order.subtotalCents));
+  if (fees.deliveryCents > 0) r.pair("Delivery fee", formatMoney(fees.deliveryCents));
+  if (fees.taxCents != null) r.pair("Tax", formatMoney(fees.taxCents));
+  if (fees.tipCents > 0) r.pair("Tip", formatMoney(fees.tipCents));
+  r.gap(4);
+  r.pair("Total", order.totalCents != null ? formatMoney(order.totalCents) : "N/A", { size: "lg", bold: true });
+  r.rule();
+  r.text(`Placed ${clockText(order.createdAt) || "N/A"}, printed ${clockNow()}`, { size: "sm", align: "center" });
   r.gap(40);
   return r.png();
 }
@@ -126,7 +146,7 @@ export function ticketText(order, id) {
   rule("=");
   add(order.contact?.name || "N/A");
   add(order.contact?.phone || "N/A");
-  add(f.timeLine);
+  add(`${f.timeLabel}: ${f.timeText}`);
   if (f.address) add(f.address);
   add(f.pay);
   if (f.extra) add(f.extra);
@@ -154,19 +174,23 @@ export function ticketText(order, id) {
 // "Test Print" from kitchen Settings
 export function testPng() {
   const r = new Receipt();
-  r.gap(6);
-  r.text("TEST PRINT", { size: "xl", align: "center", invert: true });
   r.gap(10);
-  r.text("Red Stone Pizza", { size: "lg", align: "center" });
-  r.text("The printer is connected.", { size: "md", align: "center" });
+  r.text("Red Stone Pizza", { size: "xl", bold: true, align: "center" });
+  r.gap(2);
+  r.text("Test Print", { size: "lg", align: "center" });
   r.rule();
-  r.text("Small text: abcdefghijklmnopqrstuvwxyz", { size: "sm" });
+  r.text("The printer is connected.", { size: "md" });
+  r.gap(8);
+  r.text("Small: abcdefghijklmnopqrstuvwxyz", { size: "sm" });
   r.text("Medium: 0123456789 $47.32", { size: "md" });
-  r.text("Large: 2x LARGE PIZZA", { size: "lg" });
-  r.text("CHEESE ONLY", { size: "md", invert: true });
-  r.rule({ dashed: true, thick: 1 });
+  r.text("Medium bold: CHEESE ONLY", { size: "md", bold: true });
+  r.text("Large: 2× Large Pizza", { size: "lg" });
+  r.rule();
+  r.pair("1× Large Pepperoni", "$18.99", { bold: true, rightBold: false });
+  r.wrap("Well done", { indent: 1 });
+  r.wrap("NO CHEESE", { indent: 1, bold: true });
+  r.rule();
   r.text(`Printed ${clockNow()}`, { size: "sm", align: "center" });
-  r.text(`${charsPerLine("md")} letters fit on a medium line`, { size: "sm", align: "center" });
   r.gap(40);
   return r.png();
 }
