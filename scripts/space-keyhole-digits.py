@@ -3,7 +3,8 @@
 # the "2" and the "8" for the home page's space promo card
 # (components/promos/SpaceDealCard.js), taken from Red Stone Face Max and
 # warped to fit the keyhole they sit in:
-#   "2": bulged into the round top (a square-to-circle warp)
+#   "2": bulged a little toward the round top (part way to a circle),
+#        keeping its own proportions and fitting inside the circle
 #   "8": squeezed into the bottom part, narrow at the top and wide at the
 #        bottom, following the keyhole's slanted sides
 # Coordinates are the keyhole SVG's own units (viewBox 0 0 22 46), so these
@@ -64,8 +65,9 @@ def outline(ch):
     pts = [p for poly in pen.polys for p in poly]
     x0, x1 = min(p[0] for p in pts), max(p[0] for p in pts)
     y0, y1 = min(p[1] for p in pts), max(p[1] for p in pts)
-    # u, v in 0..1 across the glyph's box (v = 0 at the top)
-    return [[((x - x0) / (x1 - x0), (y1 - y) / (y1 - y0)) for x, y in poly] for poly in pen.polys]
+    # u, v in 0..1 across the glyph's box (v = 0 at the top), and its width/height
+    polys = [[((x - x0) / (x1 - x0), (y1 - y) / (y1 - y0)) for x, y in poly] for poly in pen.polys]
+    return polys, (x1 - x0) / (y1 - y0)
 
 
 def path(polys, warp):
@@ -78,14 +80,26 @@ def path(polys, warp):
 
 # keyhole (must match SpaceDealCard.js): circle centre (11, 11) radius 10.4;
 # sides run from (6.77, 20.5) / (15.23, 20.5) down to (2.2, 42.4) / (19.8, 42.4)
-CX, CY, R2 = 11, 11.2, 7.7  # the "2" fills a circle a little inside the rim
+CX, CY, R2 = 11, 11.2, 7.9  # the "2" fits a circle a little inside the rim
+BULGE = 0.45  # 0 = plain letter, 1 = fully pushed into a circle
 
 
-def warp_two(u, v):
-    x, y = u * 2 - 1, v * 2 - 1  # square -1..1
-    dx = x * math.sqrt(max(0, 1 - y * y / 2))  # square -> disc
-    dy = y * math.sqrt(max(0, 1 - x * x / 2))
-    return CX + dx * R2, CY + dy * R2
+def two_path():
+    polys, aspect = outline("2")
+
+    def bend(u, v):
+        x, y = (u * 2 - 1) * aspect, v * 2 - 1  # keep the letter's own proportions
+        dx = x * math.sqrt(max(0, 1 - y * y / 2))  # square -> disc
+        dy = y * math.sqrt(max(0, 1 - x * x / 2))
+        return x + (dx - x) * BULGE, y + (dy - y) * BULGE
+
+    bent = [[bend(u, v) for u, v in poly] for poly in polys]
+    # scale so the furthest point just fits inside the circle (no corner cut off)
+    far = max(math.hypot(x, y) for poly in bent for x, y in poly)
+    k = R2 / far
+    return " ".join(
+        "M" + " L".join(f"{CX + x * k:.3f} {CY + y * k:.3f}" for x, y in poly) + " Z" for poly in bent
+    )
 
 
 TOP, BOTTOM, PAD = 28.6, 42.2, 1.5  # the "8": between the "+" and the bottom
@@ -107,8 +121,8 @@ js = [
     "// MADE BY scripts/space-keyhole-digits.py: don't edit by hand, run the script again.",
     "// The keyhole's \"2\" (bulged round) and \"8\" (narrow top, wide bottom), from",
     "// Red Stone Face Max, in the keyhole SVG's units (viewBox 0 0 22 46).",
-    f'export const KEY_TWO = "{path(outline("2"), warp_two)}";',
-    f'export const KEY_EIGHT = "{path(outline("8"), warp_eight)}";',
+    f'export const KEY_TWO = "{two_path()}";',
+    f'export const KEY_EIGHT = "{path(outline("8")[0], warp_eight)}";',
     "",
 ]
 open("components/promos/spaceKeyDigits.js", "w").write("\n".join(js))
