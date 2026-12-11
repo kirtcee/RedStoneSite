@@ -85,7 +85,7 @@ const APPEARANCE = {
   },
 };
 
-const CardForm = forwardRef(function CardForm({ onReadyChange }, ref) {
+const CardForm = forwardRef(function CardForm({ onReadyChange, hold }, ref) {
   const stripe = useStripe();
   const elements = useElements();
 
@@ -104,6 +104,14 @@ const CardForm = forwardRef(function CardForm({ onReadyChange }, ref) {
 
         const created = await createPayment();
         if (!created || created.error) return { error: created?.error || "Couldn't start the payment." };
+
+        // safety net: if the server set the payment up differently (hold vs
+        // charge now), switch the form to match before confirming
+        if (created.captureMethod && created.captureMethod !== (hold ? "manual" : "automatic")) {
+          elements.update({ captureMethod: created.captureMethod === "manual" ? "manual" : "automatic" });
+          const again = await elements.submit();
+          if (again.error) return { error: again.error.message, field: true };
+        }
 
         const { error, paymentIntent } = await stripe.confirmPayment({
           elements,
@@ -136,7 +144,10 @@ const CardForm = forwardRef(function CardForm({ onReadyChange }, ref) {
   );
 });
 
-const StripeCardPayment = forwardRef(function StripeCardPayment({ amountCents }, ref) {
+// hold: the card is only held now and charged when the store accepts the
+// order (must match how the server sets up the payment; see holdCardFor in
+// utils/orderTiming.js).
+const StripeCardPayment = forwardRef(function StripeCardPayment({ amountCents, hold = true }, ref) {
   const promise = getStripePromise();
   const [ready, setReady] = useState(false);
 
@@ -167,13 +178,14 @@ const StripeCardPayment = forwardRef(function StripeCardPayment({ amountCents },
         stripe={promise}
         options={{
           mode: "payment",
+          captureMethod: hold ? "manual" : "automatic",
           amount: Math.max(50, Math.round(amountCents || 0)),
           currency: "cad",
           appearance: APPEARANCE,
           fonts,
         }}
       >
-        <CardForm ref={ref} onReadyChange={setReady} />
+        <CardForm ref={ref} onReadyChange={setReady} hold={hold} />
       </Elements>
       <p className="co-card__secure">
         Payments are processed securely by Stripe. Your card details never touch our servers.

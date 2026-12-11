@@ -15,11 +15,10 @@ import { getWaitTimes } from "../../utils/waitTimesServer";
 import { getOrderingStatus } from "../../utils/orderingStatusServer";
 import { getSoldOut } from "../../utils/availabilityServer";
 import { getStripe } from "../../utils/stripeServer";
+import { holdCardFor } from "../../utils/orderTiming";
 
-const HOLD_MAX_MS = 6 * 24 * 3600 * 1000;
 function holdCard(order) {
-  const due = order.pickupTime?.toMillis ? order.pickupTime.toMillis() : Date.now();
-  return due - Date.now() < HOLD_MAX_MS;
+  return holdCardFor(order.pickupTime?.toMillis ? order.pickupTime.toMillis() : Date.now());
 }
 
 function reject(res, status, reason) {
@@ -103,7 +102,13 @@ async function handle(req, res) {
     return reject(res, 500, "order_save_failed");
   }
 
-  res.status(200).json({ ok: true, orderId, clientSecret: intent.client_secret, amount: order.totalCents });
+  res.status(200).json({
+    ok: true,
+    orderId,
+    clientSecret: intent.client_secret,
+    amount: order.totalCents,
+    captureMethod: intent.capture_method, // the card form must match this
+  });
 }
 
 // Any unexpected error comes back as a short readable reason instead of a

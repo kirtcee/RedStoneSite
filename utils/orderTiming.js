@@ -11,6 +11,13 @@
 import { MIN_WAIT, clampWait, waitKey } from "./waitTimes";
 import { torontoToDate } from "./storeHours";
 
+// Card payments are held at checkout and charged on Accept, unless the order
+// is further ahead than a card hold can last (Stripe holds last about 7
+// days): those are charged straight away. Shared by checkout's card form and
+// the server (pages/api/createPayment.js), which must agree.
+export const HOLD_MAX_MS = 6 * 24 * 3600 * 1000;
+export const holdCardFor = (dueMs, now = Date.now()) => !(dueMs > 0) || dueMs - now < HOLD_MAX_MS;
+
 export const TIME_STEP = 5; // minutes per +5 / -5 tap
 export const MAX_ADJUST = 180; // largest total change, either way
 export const EMAIL_IF_MOVED = 10; // email the customer when the time moves this much

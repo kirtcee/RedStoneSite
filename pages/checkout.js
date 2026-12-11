@@ -31,7 +31,9 @@ import {
   scheduleProblem,
   formatClock,
   closedNowText,
+  torontoToDate,
 } from "../utils/storeHours";
+import { holdCardFor } from "../utils/orderTiming";
 import useOrderingStatus from "../hooks/useOrderingStatus";
 import { soldOutIn } from "../utils/availability";
 
@@ -319,6 +321,8 @@ export default function CheckoutPage() {
   const payLaterLabel = isDelivery ? "Pay at Door" : "Pay at Store";
 
   const scheduleText = orderTiming === "later" ? formatSchedule(scheduleDate, scheduleTime) : null;
+  // the card is held and charged on Accept, unless it's scheduled too far ahead
+  const cardHold = holdCardFor(orderTiming === "later" ? torontoToDate(scheduleDate, scheduleTime)?.getTime() : Date.now());
 
   // ---- Driver tip (delivery + Pay Now only, utils/orderRules.js) ----
   const tipOn = tipAllowed(isDelivery ? "Delivery" : "Carryout", form.payment);
@@ -783,7 +787,7 @@ export default function CheckoutPage() {
                       <p className="co-sub__small">100% of your tip goes to your driver.</p>
                     </div>
                   )}
-                  {form.payment === "card" && <StripeCardPayment ref={cardRef} amountCents={grandTotal} />}
+                  {form.payment === "card" && <StripeCardPayment ref={cardRef} amountCents={grandTotal} hold={cardHold} />}
                   {errors.payment && (
                     <div id="co-pay-err" className="co-error">
                       {errors.payment}
