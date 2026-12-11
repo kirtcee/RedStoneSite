@@ -1,10 +1,10 @@
 # Run from the project folder:  python3 scripts/space-keyhole-digits.py
-# (needs fontTools and brotli). Makes components/promos/spaceKeyDigits.js:
+# (needs fontTools, brotli and shapely: pip install shapely). Makes components/promos/spaceKeyDigits.js:
 # the "2" and the "8" for the home page's space promo card
 # (components/promos/SpaceDealCard.js), taken from Red Stone Face Max and
 # warped to fit the keyhole they sit in:
-#   "2": bulged a little toward the round top (part way to a circle),
-#        keeping its own proportions and fitting inside the circle
+#   "2": flat, like a number on a round badge: drawn big and wide, and
+#        wherever it would go past the circle its edge follows the circle
 #   "8": squeezed into the bottom part, narrow at the top and wide at the
 #        bottom, following the keyhole's slanted sides
 # Coordinates are the keyhole SVG's own units (viewBox 0 0 22 46), so these
@@ -28,7 +28,12 @@ class PolyPen(BasePen):
         self.cur = [p]
 
     def _lineTo(self, p):
-        self.cur.append(p)
+        # straight edges in small steps too, so a warp can bend them
+        p0 = self.cur[-1]
+        n = max(1, int(math.hypot(p[0] - p0[0], p[1] - p0[1]) / 12))
+        for i in range(1, n + 1):
+            t = i / n
+            self.cur.append((p0[0] + (p[0] - p0[0]) * t, p0[1] + (p[1] - p0[1]) * t))
 
     def _qCurveToOne(self, p1, p2):
         p0 = self.cur[-1]
@@ -80,26 +85,26 @@ def path(polys, warp):
 
 # keyhole (must match SpaceDealCard.js): circle centre (11, 11) radius 10.4;
 # sides run from (6.77, 20.5) / (15.23, 20.5) down to (2.2, 42.4) / (19.8, 42.4)
-CX, CY, R2 = 11, 11.2, 7.9  # the "2" fits a circle a little inside the rim
-BULGE = 0.45  # 0 = plain letter, 1 = fully pushed into a circle
+CX, CY, R_IN = 11, 11, 8.9  # the circle the "2" is trimmed to (a gap inside the rim)
+TWO_SIZE, TWO_WIDTH = 1.02, 0.85  # the 2's half height vs that circle, and its width vs its height
 
 
 def two_path():
-    polys, aspect = outline("2")
+    """Flat 2D, like a number on a round badge: the 2 is drawn big and wide,
+    and wherever it would go past the circle, its edge follows the circle."""
+    from shapely.geometry import Point, Polygon
+    from shapely.ops import unary_union
 
-    def bend(u, v):
-        x, y = (u * 2 - 1) * aspect, v * 2 - 1  # keep the letter's own proportions
-        dx = x * math.sqrt(max(0, 1 - y * y / 2))  # square -> disc
-        dy = y * math.sqrt(max(0, 1 - x * x / 2))
-        return x + (dx - x) * BULGE, y + (dy - y) * BULGE
-
-    bent = [[bend(u, v) for u, v in poly] for poly in polys]
-    # scale so the furthest point just fits inside the circle (no corner cut off)
-    far = max(math.hypot(x, y) for poly in bent for x, y in poly)
-    k = R2 / far
-    return " ".join(
-        "M" + " L".join(f"{CX + x * k:.3f} {CY + y * k:.3f}" for x, y in poly) + " Z" for poly in bent
-    )
+    polys, _ = outline("2")
+    hh = TWO_SIZE * R_IN
+    hw = hh * TWO_WIDTH
+    shape = unary_union([Polygon([(CX + (u * 2 - 1) * hw, CY + (v * 2 - 1) * hh) for u, v in poly]).buffer(0) for poly in polys])
+    shape = shape.intersection(Point(CX, CY).buffer(R_IN, 256))
+    out = []
+    for pg in getattr(shape, "geoms", [shape]):
+        for ring in [pg.exterior, *pg.interiors]:
+            out.append("M" + " L".join(f"{x:.3f} {y:.3f}" for x, y in list(ring.coords)[:-1]) + " Z")
+    return " ".join(out)
 
 
 TOP, BOTTOM, PAD = 28.6, 42.2, 1.5  # the "8": between the "+" and the bottom
