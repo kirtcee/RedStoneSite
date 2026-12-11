@@ -16,7 +16,8 @@ branch; merging it into `main` is what puts it on the live site.
 
 ### Small code fixes (Claude)
 - [ ] **Remove the kitchen "Test Order" button** (`pages/api/testOrder.js`
-      and the button in `pages/kitchen.js`) and delete the TEST ORDER orders.
+      and the button in `pages/kitchen.js`) and delete the test orders:
+      Claude does this first thing on launch day.
 - [x] Desktop home page DELIVERY / CARRYOUT buttons: styles fixed.
 
 ### Owner settings
@@ -75,28 +76,32 @@ branch; merging it into `main` is what puts it on the live site.
 - [x] (not needed: the Pi prints website tickets) Star CloudPRNT setup. Keep
       the Star's own CloudPRNT turned OFF so it doesn't print plain copies.
 
-### Testing (on the preview link)
-- [ ] **Full test of every kind of order**: carryout and delivery; Pay Now,
+### Testing (on the preview link): DONE (Dec 2026)
+Rounds 1 to 4 passed. Fixed along the way: card payments (hold vs charge
+mismatch), the kitchen missing an order after sitting idle (watchdog), Mark
+ready feedback, checkout remembering contact details, coupons only in the
+cart, the kitchen header wrapping, a new louder order sound.
+- [x] **Full test of every kind of order**: carryout and delivery; Pay Now,
       Pay at Store, Pay at Door (cash with "paying with $50", and card); a
       tip; ASAP and scheduled; a coupon, a combo, the 1/3-topping deals; item
       notes and an order note. Check each on the kitchen screen, the printed
       receipt, the confirmation page and the email.
-- [ ] **Order timing**: confirmation page says "waiting", then "confirmed"
+- [x] **Order timing**: confirmation page says "waiting", then "confirmed"
       after Accept; -5 / +5 before and after Accept; email arrives on Accept;
       a 10+ minute change sends an "updated time" email; cancelling a card
       order before Accept releases the hold.
-- [ ] **Kitchen tools**: Accept, Undo, Past Orders, wait times, pause online
+- [x] **Kitchen tools**: Accept, Undo, Past Orders, wait times, pause online
       orders + a closed day, sold-out an item, cancel + refund a card order.
-- [ ] **Carryout or Delivery popup** (made quicker): Carryout is one tap;
+- [x] **Carryout or Delivery popup** (made quicker): Carryout is one tap;
       Delivery: pick a Google suggestion, the form fills in, DELIVER HERE
       continues; a far address shows the "outside our area" message.
       "Use my location" on a real iPhone too (if nothing fills in, enable
       the Geocoding API for the Maps key).
-- [ ] **New prices**: a $1 base (Garlic, BBQ, Butter Chicken, Shahi
+- [x] **New prices**: a $1 base (Garlic, BBQ, Butter Chicken, Shahi
       Paneer) and gluten free ($13.99 / $15.99 / +$1.99) show right in the
       cart and on the receipt.
-- [ ] **Paper menu page** and the home page link, on a phone.
-- [ ] **Real tablet test**: alerts and sound, screen stays on, locked to the
+- [x] **Paper menu page** and the home page link, on a phone.
+- [x] **Real tablet test**: alerts and sound, screen stays on, locked to the
       kitchen page (Guided Access on iPad / Screen Pinning on Samsung).
 
 ---------------------------------------------------------------------------
