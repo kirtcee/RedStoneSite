@@ -153,10 +153,10 @@ export default function SpaceDealCard() {
             #76ff41 94%,
             #e5e9f5 100%
           );
-          /* "2 MEDIUM PIZZAS + 8 WINGS": dark blue to light blue, left to right */
-          --blue-ramp: linear-gradient(90deg, #1530b8 0%, #2a5cff 35%, #5fb4ff 70%, #c4f1ff 100%);
-          /* the price: pink, purple, blue, yellow, back to pink */
-          --rainbow-rub: linear-gradient(90deg, #ff4fc8 0%, #9b45ff 25%, #3f86ff 48%, #ffe24a 74%, #ff4fc8 100%);
+          /* "2 MEDIUM PIZZAS + 8 WINGS": dark blue at the top to light blue at the bottom */
+          --blue-ramp: linear-gradient(180deg, #1530b8 0%, #2a5cff 35%, #5fb4ff 70%, #c4f1ff 100%);
+          /* the price, top to bottom: pink, purple, blue, yellow, back to pink */
+          --rainbow-rub: linear-gradient(180deg, #ff4fc8 0%, #9b45ff 25%, #3f86ff 48%, #ffe24a 74%, #ff4fc8 100%);
           container-type: inline-size;
           position: absolute;
           inset: 0;
