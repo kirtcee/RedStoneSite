@@ -75,7 +75,7 @@ export default function SpaceDealCard() {
           "8" in the wide bottom with WINGS beside it. Same chrome as the
           numbers, so the words read as part of the keyhole. */}
       <div className="space-key" aria-hidden="true">
-        <svg className="space-key__shape" viewBox="0 0 22 66">
+        <svg className="space-key__shape" viewBox="0 0 22 46">
           <defs>
             <linearGradient id="spaceKeyRim" x1="0" y1="0" x2="1" y2="1">
               <stop offset="0" stopColor="#ffffff" />
@@ -92,7 +92,7 @@ export default function SpaceDealCard() {
             </linearGradient>
           </defs>
           <path
-            d="M 6.77 20.5 A 10.4 10.4 0 1 1 15.23 20.5 L 20.6 62.6 Q 20.9 64.8 18.8 64.8 L 3.2 64.8 Q 1.1 64.8 1.4 62.6 Z"
+            d="M 6.77 20.5 A 10.4 10.4 0 1 1 15.23 20.5 L 19.8 42.4 Q 20.1 44.8 17.8 44.8 L 4.2 44.8 Q 1.9 44.8 2.2 42.4 Z"
             fill="url(#spaceKeyGlass)"
             stroke="url(#spaceKeyRim)"
             strokeWidth="0.6"
@@ -153,6 +153,10 @@ export default function SpaceDealCard() {
             #76ff41 94%,
             #e5e9f5 100%
           );
+          /* "2 MEDIUM PIZZAS + 8 WINGS": dark blue to light blue, left to right */
+          --blue-ramp: linear-gradient(90deg, #1530b8 0%, #2a5cff 35%, #5fb4ff 70%, #c4f1ff 100%);
+          /* the price: pink, purple, blue, yellow, back to pink */
+          --rainbow-rub: linear-gradient(90deg, #ff4fc8 0%, #9b45ff 25%, #3f86ff 48%, #ffe24a 74%, #ff4fc8 100%);
           container-type: inline-size;
           position: absolute;
           inset: 0;
@@ -361,7 +365,7 @@ export default function SpaceDealCard() {
           left: var(--key-x);
           top: var(--key-y);
           width: 22cqw;
-          height: 66cqw;
+          height: 46cqw;
           filter: drop-shadow(0 0 1.6cqw rgba(66, 223, 255, 0.22));
         }
         .space-key__shape {
@@ -376,16 +380,16 @@ export default function SpaceDealCard() {
           left: 50%;
           transform: translate(-50%, -50%);
           line-height: 1;
-          background: var(--chrome);
+          background: var(--blue-ramp);
           -webkit-background-clip: text;
           background-clip: text;
           color: transparent;
           -webkit-text-stroke: 0.22cqw rgba(255, 255, 255, 0.85);
           filter: drop-shadow(0 0.5cqw 0.5cqw rgba(0, 0, 0, 0.65));
         }
-        .space-big--2 { top: 11.4cqw; font-size: 16cqw; }
-        .space-big--plus { top: 30.5cqw; font-size: 8cqw; }
-        .space-big--8 { top: 49cqw; font-size: 18cqw; }
+        .space-big--2 { top: 11.4cqw; font-size: 15.5cqw; }
+        .space-big--plus { top: 24.6cqw; font-size: 6.4cqw; }
+        .space-big--8 { top: 35.6cqw; font-size: 14cqw; }
 
         /* the words beside the numbers: same chrome, same height as the number */
         .space-word {
@@ -397,7 +401,7 @@ export default function SpaceDealCard() {
           text-transform: uppercase;
           line-height: 0.92;
           letter-spacing: 0.02em;
-          background: var(--chrome);
+          background: var(--blue-ramp);
           -webkit-background-clip: text;
           background-clip: text;
           color: transparent;
@@ -418,8 +422,8 @@ export default function SpaceDealCard() {
         }
         /* beside the 8: right of the wide bottom, centred on it */
         .space-word--wings {
-          left: calc(var(--key-x) + 22.4cqw);
-          top: calc(var(--key-y) + 48.5cqw);
+          left: calc(var(--key-x) + 21.4cqw);
+          top: calc(var(--key-y) + 35.4cqw);
           transform: translateY(-50%);
           font-size: 8.4cqw;
         }
@@ -434,7 +438,7 @@ export default function SpaceDealCard() {
           pointer-events: none;
         }
         .space :global(.space-spark--a) { right: 0; top: 2cqw; }
-        .space :global(.space-spark--b) { left: -0.6cqw; bottom: 10cqw; width: 3.2cqw; height: 3.2cqw; animation-delay: -1.2s; }
+        .space :global(.space-spark--b) { left: -0.6cqw; bottom: 6cqw; width: 3.2cqw; height: 3.2cqw; animation-delay: -1.2s; }
         .space :global(.space-spark--c) { right: -2.6cqw; top: -1.2cqw; animation-delay: -2s; }
         @keyframes space-twinkle {
           0%, 100% { transform: scale(1); opacity: 1; }
@@ -454,9 +458,9 @@ export default function SpaceDealCard() {
         /* ---- the deal ---- */
         .space-info {
           position: absolute;
-          left: 28%;
-          right: 3.5%;
-          bottom: 3%;
+          left: 4%;
+          right: 4%;
+          bottom: 3.5%;
         }
         /* "2 Medium Pizzas + 8 Wings": Red Stone Face, solid off-white (not
            chrome like the price), opened-up spacing, a faint cyan glow and a
@@ -477,9 +481,9 @@ export default function SpaceDealCard() {
         }
         .space-price {
           position: relative;
-          font-size: 12cqw;
+          font-size: 17cqw;
           line-height: 0.95;
-          background: var(--chrome);
+          background: var(--rainbow-rub);
           -webkit-background-clip: text;
           background-clip: text;
           color: transparent;
@@ -493,7 +497,7 @@ export default function SpaceDealCard() {
           display: inline-flex;
           align-items: center;
           justify-content: center;
-          padding: 1.9cqw 3.6cqw;
+          padding: 2.8cqw 5.2cqw;
           border: 0.4cqw solid transparent;
           border-radius: 999px;
           background:
@@ -502,7 +506,7 @@ export default function SpaceDealCard() {
             linear-gradient(110deg, #ffffff 0%, #42dfff 18%, #6831a6 34%, #f04ac4 50%, #ffffff 58%, #76ff41 74%, #42dfff 90%, #ffffff 100%) border-box;
           color: #fff;
           font-family: var(--font-display);
-          font-size: 3.8cqw;
+          font-size: 5.4cqw;
           line-height: 1;
           letter-spacing: 0.04em;
           text-decoration: none;
