@@ -3,7 +3,7 @@ import MenuDealBanner from "../components/promos/MenuDealBanner";
 import React, { useEffect, useState } from "react";
 import ComboBuilder from "../components/ComboBuilder";
 import { useRouter } from "next/router";
-import { useCart, DealCodeEntry } from "../components/CartSystem";
+import { useCart } from "../components/CartSystem";
 import { formatMoney } from "../components/Pricing";
 import { dealSections, dealThumbFor, dealAllowsService } from "../utils/dealCatalog";
 import OrderSettingsAside from "../components/OrderSettingsAside";
@@ -158,8 +158,7 @@ export default function CouponsPage() {
             {/* Everyone can see and open the deals; Carryout or Delivery is
                 asked for when a deal is added to the cart. */}
             <>
-                <DealCodeEntry variant="card" />
-
+                {/* coupon codes are entered in the cart only (bottom of the cart page) */}
                 {/* same deal banner as the Menu page (components/promos/MenuDealBanner.js) */}
                 <div className="menu-heroRow">
                   <div className="menu-heroRow__hero menu-heroRow__hero--card">

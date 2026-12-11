@@ -626,6 +626,13 @@ export default function CartPage() {
                 )}
               </Step>
 
+              {/* coupon codes can be entered even before anything is in the cart */}
+              {cart?.isLoaded && items.length === 0 && (
+                <div className="cart-box__deal">
+                  <DealCodeEntry variant="reveal" />
+                </div>
+              )}
+
               {items.length > 0 && (
                 <>
                   <SidesStep addItem={cart.addItem} />
