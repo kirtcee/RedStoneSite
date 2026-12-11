@@ -20,14 +20,12 @@ branch; merging it into `main` is what puts it on the live site.
 - [x] Desktop home page DELIVERY / CARRYOUT buttons: styles fixed.
 
 ### Owner settings
-- [ ] **Stripe test webhook**: Developers → Webhooks → your preview
-      destination → Edit → also tick `payment_intent.amount_capturable_updated`
-      (cards are now held at checkout and charged on Accept).
-- [ ] **reCAPTCHA keys** (invisible bot check, code done): google.com/recaptcha/admin
-      → create → **Score based (v3)** → domains `redstonepizza.net`,
-      `vercel.app`, `localhost`. In Vercel (Production + Preview) and
-      `.env.local`: `NEXT_PUBLIC_RECAPTCHA_SITE_KEY` (site key) and
-      `RECAPTCHA_SECRET_KEY` (secret key, Sensitive). Redeploy, place a test order.
+- [x] **Stripe test (sandbox) webhook** with both events: done. The live one
+      is made on launch day (step 4 below).
+- [x] **reCAPTCHA keys**: added. To confirm: checkout shows "This site is
+      protected by reCAPTCHA..." at the bottom (site key), and after a test
+      order google.com/recaptcha/admin shows requests (secret key). At
+      launch make sure both keys are in Vercel **Production** too.
 - [x] **Publish the Firestore rules** (done): copy all of `firestore.rules` into
       Firebase Console → Firestore Database → Rules → Publish (needed for the
       kitchen's wait times, pause/closed days and sold-out buttons).
