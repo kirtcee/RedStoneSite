@@ -109,7 +109,8 @@ def eight_path():
     )
 
 
-TOP, BOTTOM, PAD = 30.4, 48.0, 1.6  # the "2": between the "+" and the bottom
+TOP, BOTTOM = 30.4, 48.0  # the "2": between the "+" and the bottom
+PAD_TOP, PAD_FOOT = 2.0, 1.1  # gap to the sides: a narrower top, a foot about 7% wider
 
 
 def side_left(y):
@@ -120,8 +121,9 @@ def warp_two(u, v):
     """narrow at the top, the foot flaring with the keyhole's sides; straight
     lines (the diagonal, the foot) stay straight across each row"""
     y = TOP + v * (BOTTOM - TOP)
-    left = side_left(y) + PAD
-    right = 22 - side_left(y) - PAD
+    pad = PAD_TOP + (PAD_FOOT - PAD_TOP) * v
+    left = side_left(y) + pad
+    right = 22 - side_left(y) - pad
     return left + u * (right - left), y
 
 

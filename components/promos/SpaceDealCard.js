@@ -89,7 +89,8 @@ export default function SpaceDealCard() {
             <stop offset="0.8" stopColor="#f09ee8" />
             <stop offset="1" stopColor="#ffffff" />
           </linearGradient>
-          <linearGradient id="spaceLine" x1="0" y1="0" x2="1" y2="0">
+          {/* the same fade for all four lines (card units), ending on the shared right edge */}
+          <linearGradient id="spaceLine" gradientUnits="userSpaceOnUse" x1="22" y1="0" x2="52.6" y2="0">
             <stop offset="0" stopColor="#ffffff" />
             <stop offset="0.45" stopColor="#83edff" />
             <stop offset="1" stopColor="#9566fa" stopOpacity="0" />
@@ -111,11 +112,13 @@ export default function SpaceDealCard() {
 
         {/* connecting lines (behind the outline, so they grow out of it) */}
         <g fill="url(#spaceLine)">
-          <polygon points="24.1,19.3 51.5,19.75 51.5,19.95 24.1,20.4" />
-          <polygon points="23.4,21.1 48.5,21.35 48.5,21.45 23.4,21.7" />
-          <polygon points="24,52.65 51.5,53.1 51.5,53.3 24,53.75" />
+          {/* each pair: a heavier line, then a lighter one 1.6 below; both
+              pairs the same thickness, spacing, fade and end */}
+          <polygon points="24,19.25 52.6,19.7 52.6,19.9 24,20.35" />
+          <polygon points="23,21.1 50,21.35 50,21.45 23,21.7" />
+          <polygon points="24,52.65 52.6,53.1 52.6,53.3 24,53.75" />
           {/* carries on the keyhole's bottom edge, starting where the corner rounds off */}
-          <polygon points="21.6,54.45 48.5,54.72 48.5,54.88 21.6,55.15" />
+          <polygon points="21.6,54.5 50,54.75 50,54.85 21.6,55.1" />
         </g>
 
         <g transform="translate(4 4)">
@@ -140,13 +143,13 @@ export default function SpaceDealCard() {
             stretched to MEDIUM's width and sitting on the 2's baseline; all
             three end on the same right edge */}
         <g fill="url(#spaceOffer)" stroke="#f4fbff" strokeWidth="0.2" strokeLinejoin="round" filter="url(#spaceShadow)" className="space-emblem__label">
-          <text x="26.6" y="18.1" fontSize="8.2" textLength="24.9" lengthAdjust="spacingAndGlyphs">
+          <text x="25.6" y="18.1" fontSize="8.1" textLength="27" lengthAdjust="spacingAndGlyphs">
             WINGS
           </text>
-          <text x="25.6" y="45.9" fontSize="6.4" textLength="25.9" lengthAdjust="spacingAndGlyphs">
+          <text x="24.6" y="45.9" fontSize="6.4" textLength="28" lengthAdjust="spacingAndGlyphs">
             MEDIUM
           </text>
-          <text x="25.6" y="52" fontSize="6.4" textLength="25.9" lengthAdjust="spacingAndGlyphs">
+          <text x="24.6" y="52" fontSize="6.4" textLength="28" lengthAdjust="spacingAndGlyphs">
             PIZZAS
           </text>
         </g>
@@ -167,7 +170,7 @@ export default function SpaceDealCard() {
             ${price}
             <Sparkle className="space-spark space-spark--c" />
           </div>
-          <Link href={`/coupons?deal=${DEAL_ID}`} className="space-btn">
+          <Link href={`/coupons?deal=${DEAL_ID}`} className="space-btn" aria-label={`Order now: 8 wings and 2 medium pizzas for $${price}`}>
             Order Now
           </Link>
         </div>
@@ -221,7 +224,7 @@ export default function SpaceDealCard() {
           inset: 0;
           background:
             /* a little darker over the planet's edge behind MEDIUM PIZZAS */
-            radial-gradient(40% 22% at 22% 66%, rgba(5, 5, 12, 0.45), rgba(5, 5, 12, 0) 100%),
+            radial-gradient(22% 13% at 39% 64%, rgba(0, 0, 0, 0.28), rgba(0, 0, 0, 0) 100%),
             linear-gradient(0deg, rgba(5, 5, 12, 0.85) 0%, rgba(5, 5, 12, 0.55) 22%, rgba(5, 5, 12, 0) 42%);
         }
 
@@ -429,7 +432,7 @@ export default function SpaceDealCard() {
         .space :global(.space-spark--a) { left: 21.6cqw; top: 3.2cqw; }
         .space :global(.space-spark--b) { left: 2.4cqw; top: 49cqw; width: 3.2cqw; height: 3.2cqw; animation-delay: -1.2s; }
         /* at the end of the line under WINGS */
-        .space :global(.space-spark--d) { left: 48.6cqw; top: 18.1cqw; width: 3.4cqw; height: 3.4cqw; animation-delay: -0.6s; }
+        .space :global(.space-spark--d) { left: 49.8cqw; top: 18.1cqw; width: 3.4cqw; height: 3.4cqw; animation-delay: -0.6s; }
         .space :global(.space-spark--c) { right: -2.6cqw; top: -1.2cqw; animation-delay: -2s; }
         @keyframes space-twinkle {
           0%, 100% { transform: scale(1); opacity: 1; }
@@ -486,6 +489,8 @@ export default function SpaceDealCard() {
         }
         /* dark glossy button with a thin iridescent border */
         .space :global(.space-btn) {
+          position: relative;
+          top: -0.8cqw; /* lifted so its middle lines up with the price digits */
           flex: 0 0 auto;
           display: inline-flex;
           align-items: center;
@@ -510,7 +515,13 @@ export default function SpaceDealCard() {
         .space :global(.space-btn:hover),
         .space :global(.space-btn:focus-visible) {
           transform: translateY(-0.2cqw);
-          box-shadow: 0 1cqw 1.8cqw rgba(0, 0, 0, 0.6), 0 0 2.4cqw rgba(240, 74, 196, 0.45);
+          /* a soft blue glow inside, plus the lift */
+          box-shadow: inset 0 0 2.2cqw rgba(131, 237, 255, 0.45), inset 0 0.25cqw 0.3cqw rgba(255, 255, 255, 0.16),
+            0 1cqw 1.8cqw rgba(0, 0, 0, 0.6), 0 0 2.4cqw rgba(131, 237, 255, 0.35);
+        }
+        .space :global(.space-btn:focus-visible) {
+          outline: 0.5cqw solid #83edff;
+          outline-offset: 0.5cqw;
         }
         .space :global(.space-btn:active) {
           transform: translateY(0.2cqw);
