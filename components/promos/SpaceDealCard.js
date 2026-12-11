@@ -398,22 +398,27 @@ export default function SpaceDealCard() {
           bottom: 5%;
         }
         /* wide, futuristic lettering with a subtle metal finish */
+        /* "2 Medium Pizzas + 8 Wings": Red Stone Face, solid off-white (not
+           chrome like the price), opened-up spacing, a faint cyan glow and a
+           forward slant so it reads as moving */
         .space-name {
           margin: 0 0 1.4cqw;
           display: flex;
           flex-direction: column;
-          font-family: "Promo Michroma", var(--font-display);
-          font-size: 4.1cqw;
-          font-weight: 400;
-          line-height: 1.18;
-          letter-spacing: 0.005em;
-          -webkit-text-stroke: 0.22cqw #ffffff; /* Michroma only comes in one weight: the stroke makes it heavier */
-          paint-order: stroke fill;
-          background: linear-gradient(180deg, #ffffff 0%, #e5e9f5 45%, #9aa3c4 60%, #ffffff 100%);
-          -webkit-background-clip: text;
-          background-clip: text;
-          color: transparent;
-          filter: drop-shadow(0 0 0.8cqw rgba(66, 223, 255, 0.35)) drop-shadow(0 0.3cqw 0.4cqw rgba(0, 0, 0, 0.8));
+          align-items: flex-start;
+          font-family: var(--font-face);
+          font-weight: 900;
+          text-transform: uppercase;
+          font-kerning: normal;
+          font-size: 4.25cqw;
+          line-height: 1.12;
+          letter-spacing: 0.06em; /* wider tracking */
+          word-spacing: 0.12em; /* room around the heavy letters and the + */
+          color: #f6f1e7;
+          text-shadow: 0 0 0.9cqw rgba(66, 223, 255, 0.35), 0 0 2.2cqw rgba(66, 223, 255, 0.15),
+            0 0.3cqw 0.5cqw rgba(0, 0, 0, 0.7);
+          transform: skewX(-7deg);
+          transform-origin: left bottom;
         }
         .space-row {
           display: flex;
