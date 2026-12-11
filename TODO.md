@@ -42,13 +42,9 @@ branch; merging it into `main` is what puts it on the live site.
 - [ ] UPS battery backup (skipped for now; moved to Later).
 - [x] Portable card machine: already have one.
 - [x] Automatic printing built (Star CloudPRNT): tickets print on Accept.
-- [ ] **Kitchen app (Android, Bluetooth printing)**: on the kitchen tablet
-      download https://github.com/kirtcee/RedStoneSite/releases/download/kitchen-app/RedStoneKitchen.apk
-      and install it (allow installing from Chrome once). First start: the
-      kitchen address (mac-handoff branch link + /kitchen). Then ☰ >
-      Settings > This tablet: choose the paired Star printer, Bluetooth
-      Test, turn on "Print tickets from this tablet", tap "Allow" for running
-      all the time. Only ONE tablet prints. Test Print, then a test order.
+- [x] **Kitchen app (Android)**: installed and in use (saved password,
+      sound, screen on). Its Bluetooth printing stays OFF: the Pi prints.
+      New versions: same download link, installs over the old one.
 - [x] **Printer bridge (working)**: the Raspberry Pi pretends to be an Epson
       TM-m30III Bluetooth printer and prints to the Star by USB. Tested
       together, all at once: DoorDash (auto print + duplicate), Uber Eats,
@@ -78,12 +74,8 @@ branch; merging it into `main` is what puts it on the live site.
       Print with both apps open. If ours stalls, check Settings > Printer
       activity (Star "Auto Connection" Bluetooth setting is the next suspect).
       In the Bell router, reserve 192.168.2.151 for the printer.
-- [ ] **Set up the Star printer**: kitchen ☰ > Settings > Printer setup (one
-      time). Open the kitchen on the address that stays the same (the
-      `mac-handoff` branch link in Vercel, not a one-off deploy link), copy the
-      Server URL into the printer's CloudPRNT settings, polling 5 seconds,
-      then Test Print. Pick copies (e.g. 2 for deliveries) and which orders
-      print.
+- [x] (not needed: the Pi prints website tickets) Star CloudPRNT setup. Keep
+      the Star's own CloudPRNT turned OFF so it doesn't print plain copies.
 
 ### Testing (on the preview link)
 - [ ] **Full test of every kind of order**: carryout and delivery; Pay Now,
@@ -97,8 +89,15 @@ branch; merging it into `main` is what puts it on the live site.
       order before Accept releases the hold.
 - [ ] **Kitchen tools**: Accept, Undo, Past Orders, wait times, pause online
       orders + a closed day, sold-out an item, cancel + refund a card order.
-- [ ] **"Use my location"** on delivery on a real iPhone (if nothing fills
-      in, enable the Geocoding API for the Maps key).
+- [ ] **Carryout or Delivery popup** (made quicker): Carryout is one tap;
+      Delivery: pick a Google suggestion, the form fills in, DELIVER HERE
+      continues; a far address shows the "outside our area" message.
+      "Use my location" on a real iPhone too (if nothing fills in, enable
+      the Geocoding API for the Maps key).
+- [ ] **New prices**: a $1 base (Garlic, BBQ, Butter Chicken, Shahi
+      Paneer) and gluten free ($13.99 / $15.99 / +$1.99) show right in the
+      cart and on the receipt.
+- [ ] **Paper menu page** and the home page link, on a phone.
 - [ ] **Real tablet test**: alerts and sound, screen stays on, locked to the
       kitchen page (Guided Access on iPad / Screen Pinning on Samsung).
 
