@@ -1,7 +1,7 @@
 // utils/kitchenSounds.js
 //
 // New-order sound for the kitchen screen: public/sounds/new-order.mp3,
-// played on a loop with no gaps while any order is waiting to be accepted
+// played on a loop (with a short even pause, GAP_S) while any order is waiting to be accepted
 // (stops on Accept). Played through Web Audio rather than an <audio> tag
 // because <audio loop> leaves a small gap each time it repeats.
 // To change the sound, replace that file (and bump SOUND_VERSION).
@@ -9,8 +9,13 @@
 const SOUND_VERSION = 2; // bump when the file changes, so tablets fetch the new one
 const SOUND_URL = `/sounds/new-order.mp3?v=${SOUND_VERSION}`;
 
+// Quiet pause after each chime before it plays again (seconds). Bigger =
+// chimes further apart.
+const GAP_S = 0.8;
+
 // The file starts with a split second of silence (normal for MP3s), which
-// would be a little gap every time it loops, so quiet ends are cut off.
+// would be an uneven gap every time it loops, so quiet ends are cut off and
+// then exactly GAP_S of silence is added after the chime.
 function trimSilence(ctx, buf, threshold = 0.003) {
   const chans = Array.from({ length: buf.numberOfChannels }, (_, c) => buf.getChannelData(c));
   const loud = (i) => chans.some((d) => Math.abs(d[i]) > threshold);
@@ -18,10 +23,13 @@ function trimSilence(ctx, buf, threshold = 0.003) {
   let end = buf.length - 1;
   while (start < end && !loud(start)) start++;
   while (end > start && !loud(end)) end--;
+  if (end - start + 1 < buf.sampleRate * 0.3) {
+    start = 0; // nearly all quiet: use the file as it is
+    end = buf.length - 1;
+  }
   const length = end - start + 1;
-  if (length === buf.length || length < buf.sampleRate * 0.5) return buf;
-  const out = ctx.createBuffer(buf.numberOfChannels, length, buf.sampleRate);
-  chans.forEach((d, c) => out.getChannelData(c).set(d.subarray(start, end + 1)));
+  const out = ctx.createBuffer(buf.numberOfChannels, length + Math.round(GAP_S * buf.sampleRate), buf.sampleRate);
+  chans.forEach((d, c) => out.getChannelData(c).set(d.subarray(start, end + 1))); // the rest stays silent
   return out;
 }
 
