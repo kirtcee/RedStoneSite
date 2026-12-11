@@ -953,11 +953,14 @@ export default function KitchenDashboard() {
           background: #0e0e10;
           color: #fff;
         }
+        /* one line always: when a control's text grows (e.g. "Sold Out (2)"),
+           the tabs give up a little width and scroll sideways instead of the
+           controls dropping onto a second line */
         .kitchen-header__inner {
           padding: 12px 16px 10px;
           display: flex;
           align-items: center;
-          flex-wrap: wrap;
+          flex-wrap: nowrap;
           gap: 10px;
         }
         .kh-menu {
@@ -991,7 +994,11 @@ export default function KitchenDashboard() {
           border-radius: 999px;
           background: #232326;
           overflow-x: auto;
+          flex: 0 1 auto;
+          min-width: 0;
+          scrollbar-width: none;
         }
+        .kh-tabs::-webkit-scrollbar { display: none; }
         .kh-tab {
           display: inline-flex;
           align-items: center;
@@ -1020,7 +1027,7 @@ export default function KitchenDashboard() {
           text-align: center;
         }
         .kh-tab.is-on .kh-tab__n { background: #111; }
-        .kh-controls { display: flex; flex-wrap: wrap; gap: 8px; margin-left: auto; }
+        .kh-controls { display: flex; flex-wrap: nowrap; flex: 0 0 auto; gap: 8px; margin-left: auto; }
         :global(.kh-btn) {
           min-height: 46px;
           padding: 8px 14px;
