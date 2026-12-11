@@ -6,7 +6,7 @@
 #   "2": the plain letter stretched a little wider, to fit the round top
 #   "8": squeezed into the bottom part, narrow at the top and wide at the
 #        bottom, following the keyhole's slanted sides
-# Coordinates are the keyhole SVG's own units (viewBox 0 0 22 46), so these
+# Coordinates are the keyhole SVG's own units (viewBox 0 0 22 52), so these
 # numbers must change together with the keyhole path in SpaceDealCard.js.
 import math
 from fontTools.ttLib import TTFont
@@ -83,7 +83,7 @@ def path(polys, warp):
 
 
 # keyhole (must match SpaceDealCard.js): circle centre (11, 11) radius 10.4;
-# sides run from (6.77, 20.5) / (15.23, 20.5) down to (2.2, 42.4) / (19.8, 42.4)
+# sides run from (6.77, 20.5) / (15.23, 20.5) down to (1.8, 48.4) / (20.2, 48.4)
 CX, CY, R_IN = 11, 11, 8.9  # the circle the "2" has to fit in (a gap inside the rim)
 TWO_WIDTH = 0.78  # the 2's width vs its height (the font's own 2 is about 0.58)
 
@@ -100,11 +100,11 @@ def two_path():
     )
 
 
-TOP, BOTTOM, PAD = 28.6, 42.2, 1.5  # the "8": between the "+" and the bottom
+TOP, BOTTOM, PAD = 30.6, 48.0, 1.5  # the "8": between the "+" and the bottom
 
 
 def side_left(y):
-    return 6.77 - (y - 20.5) * (6.77 - 2.2) / (42.4 - 20.5)
+    return 6.77 - (y - 20.5) * (6.77 - 1.8) / (48.4 - 20.5)
 
 
 def warp_eight(u, v):
@@ -118,7 +118,7 @@ js = [
     "// components/promos/spaceKeyDigits.js",
     "// MADE BY scripts/space-keyhole-digits.py: don't edit by hand, run the script again.",
     "// The keyhole's \"2\" (bulged round) and \"8\" (narrow top, wide bottom), from",
-    "// Red Stone Face Max, in the keyhole SVG's units (viewBox 0 0 22 46).",
+    "// Red Stone Face Max, in the keyhole SVG's units (viewBox 0 0 22 52).",
     f'export const KEY_TWO = "{two_path()}";',
     f'export const KEY_EIGHT = "{path(outline("8")[0], warp_eight)}";',
     "",

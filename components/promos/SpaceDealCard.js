@@ -76,7 +76,7 @@ export default function SpaceDealCard() {
           "8" in the wide bottom with WINGS beside it. Same chrome as the
           numbers, so the words read as part of the keyhole. */}
       <div className="space-key" aria-hidden="true">
-        <svg className="space-key__shape" viewBox="0 0 22 46">
+        <svg className="space-key__shape" viewBox="0 0 22 52">
           <defs>
             <linearGradient id="spaceKeyRim" x1="0" y1="0" x2="1" y2="1">
               <stop offset="0" stopColor="#ffffff" />
@@ -103,7 +103,7 @@ export default function SpaceDealCard() {
             </linearGradient>
           </defs>
           <path
-            d="M 6.77 20.5 A 10.4 10.4 0 1 1 15.23 20.5 L 19.8 42.4 Q 20.1 44.8 17.8 44.8 L 4.2 44.8 Q 1.9 44.8 2.2 42.4 Z"
+            d="M 6.77 20.5 A 10.4 10.4 0 1 1 15.23 20.5 L 20.2 48.4 Q 20.5 50.8 18.2 50.8 L 3.8 50.8 Q 1.5 50.8 1.8 48.4 Z"
             fill="url(#spaceKeyGlass)"
             stroke="url(#spaceKeyRim)"
             strokeWidth="0.6"
@@ -380,7 +380,7 @@ export default function SpaceDealCard() {
           left: var(--key-x);
           top: var(--key-y);
           width: 22cqw;
-          height: 46cqw;
+          height: 52cqw;
           filter: drop-shadow(0 0 1.6cqw rgba(66, 223, 255, 0.22));
         }
         .space-key__shape {
@@ -402,7 +402,7 @@ export default function SpaceDealCard() {
           -webkit-text-stroke: 0.22cqw rgba(255, 255, 255, 0.85);
           filter: drop-shadow(0 0.5cqw 0.5cqw rgba(0, 0, 0, 0.65));
         }
-        .space-big--plus { top: 24.6cqw; font-size: 6.4cqw; }
+        .space-big--plus { top: 25.6cqw; font-size: 6.4cqw; }
 
         /* the words beside the numbers: same chrome, same height as the number */
         .space-word {
@@ -436,7 +436,7 @@ export default function SpaceDealCard() {
         /* beside the 8: right of the wide bottom, centred on it */
         .space-word--wings {
           left: calc(var(--key-x) + 21.4cqw);
-          top: calc(var(--key-y) + 35.4cqw);
+          top: calc(var(--key-y) + 39.3cqw);
           transform: translateY(-50%);
           font-size: 8.4cqw;
         }
@@ -494,7 +494,7 @@ export default function SpaceDealCard() {
         }
         .space-price {
           position: relative;
-          font-size: 17cqw;
+          font-size: 14cqw;
           line-height: 0.95;
           background: var(--rainbow-rub);
           -webkit-background-clip: text;
@@ -510,7 +510,7 @@ export default function SpaceDealCard() {
           display: inline-flex;
           align-items: center;
           justify-content: center;
-          padding: 2.8cqw 5.2cqw;
+          padding: 2.2cqw 4.4cqw;
           border: 0.4cqw solid transparent;
           border-radius: 999px;
           background:
@@ -519,7 +519,7 @@ export default function SpaceDealCard() {
             linear-gradient(110deg, #ffffff 0%, #42dfff 18%, #6831a6 34%, #f04ac4 50%, #ffffff 58%, #76ff41 74%, #42dfff 90%, #ffffff 100%) border-box;
           color: #fff;
           font-family: var(--font-display);
-          font-size: 5.4cqw;
+          font-size: 4.5cqw;
           line-height: 1;
           letter-spacing: 0.04em;
           text-decoration: none;
