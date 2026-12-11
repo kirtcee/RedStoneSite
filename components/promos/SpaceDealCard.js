@@ -10,15 +10,17 @@
 // lettering with a few four-point sparkles instead of neon glow.
 // Palette: #05050C #241044 #6831A6 #F04AC4 #42DFFF #76FF41 #E5E9F5.
 //
-// Reading order: the chrome keyhole on the left reads as the deal ("2" in
-// the round top with MEDIUM PIZZAS beside it, "+", "8" with WINGS beside
-// it), the UFO lifting the food, then the price and Order Now at the bottom.
+// Reading order: the keyhole emblem on the left reads as the deal ("8" in
+// the round top with WINGS beside it, "+", "2" in the flared base with
+// MEDIUM PIZZAS beside it, the labels on thin lines growing out of the
+// outline), the UFO lifting the food, then the price and Order Now.
+// Design notes: the Cosmic Pizza design revision manual (Dec 2026).
 //
 // Fills its box (the home page's 341x254 tile, about 4:3) and scales with it
 // (cqw = percent of the card's width). Movement stops for reduced motion.
 import Link from "next/link";
 import { findDealById } from "../../utils/dealCatalog";
-import { KEY_TWO, KEY_EIGHT } from "./spaceKeyDigits";
+import { KEY_EIGHT, KEY_TWO } from "./spaceKeyDigits";
 
 const DEAL_ID = "twopizzawings";
 
@@ -71,62 +73,86 @@ export default function SpaceDealCard() {
         <img className="space-food__stack" src="/images/promos/space-food.webp" alt="" />
       </div>
 
-      {/* 1. "2 + 8" in a keyhole, the words reading out of it:
-          "2" in the round top with MEDIUM PIZZAS beside it, "+" in the neck,
-          "8" in the wide bottom with WINGS beside it. Same chrome as the
-          numbers, so the words read as part of the keyhole. */}
-      <div className="space-key" aria-hidden="true">
-        <svg className="space-key__shape" viewBox="0 0 22 52">
-          <defs>
-            <linearGradient id="spaceKeyRim" x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0" stopColor="#ffffff" />
-              <stop offset="0.22" stopColor="#8f97b8" />
-              <stop offset="0.4" stopColor="#2a2d40" />
-              <stop offset="0.55" stopColor="#e5e9f5" />
-              <stop offset="0.7" stopColor="#42dfff" />
-              <stop offset="0.85" stopColor="#f04ac4" />
-              <stop offset="1" stopColor="#ffffff" />
-            </linearGradient>
-            {/* the numbers: dark blue at the top to light blue at the bottom */}
-            <linearGradient id="spaceKeyBlue" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0" stopColor="#1530b8" />
-              <stop offset="0.35" stopColor="#2a5cff" />
-              <stop offset="0.7" stopColor="#5fb4ff" />
-              <stop offset="1" stopColor="#c4f1ff" />
-            </linearGradient>
-            <filter id="spaceKeyShadow" x="-20%" y="-20%" width="140%" height="150%">
-              <feDropShadow dx="0" dy="0.45" stdDeviation="0.4" floodColor="#000" floodOpacity="0.65" />
-            </filter>
-            <linearGradient id="spaceKeyGlass" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0" stopColor="rgba(5,5,12,0.45)" />
-              <stop offset="1" stopColor="rgba(36,16,68,0.45)" />
-            </linearGradient>
-          </defs>
+      {/* 1. The offer as one emblem: "8 WINGS + 2 MEDIUM PIZZAS". A chrome
+          keyhole with the 8 in its round top and the 2 in its flared base;
+          WINGS and MEDIUM PIZZAS sit beside them on thin tapered lines that
+          grow out of the outline (a retro cross-section look). One SVG in
+          card units (1 unit = 1cqw), so everything lines up exactly. */}
+      <svg className="space-emblem" viewBox="0 0 100 75" aria-hidden="true">
+        <defs>
+          {/* keyhole rim, connecting lines: the palette, kept bright on the left */}
+          <linearGradient id="spaceRim" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stopColor="#ffffff" />
+            <stop offset="0.25" stopColor="#c9d0ff" />
+            <stop offset="0.45" stopColor="#f4d9ff" />
+            <stop offset="0.62" stopColor="#83edff" />
+            <stop offset="0.8" stopColor="#f09ee8" />
+            <stop offset="1" stopColor="#ffffff" />
+          </linearGradient>
+          <linearGradient id="spaceLine" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0" stopColor="#ffffff" />
+            <stop offset="0.45" stopColor="#83edff" />
+            <stop offset="1" stopColor="#9566fa" stopOpacity="0" />
+          </linearGradient>
+          {/* the offer: deep blue at the top to icy cyan at the bottom */}
+          <linearGradient id="spaceOffer" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor="#3448d9" />
+            <stop offset="0.5" stopColor="#4f86f0" />
+            <stop offset="1" stopColor="#83edff" />
+          </linearGradient>
+          <linearGradient id="spaceGlass" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor="rgba(5,5,12,0.45)" />
+            <stop offset="1" stopColor="rgba(36,16,68,0.45)" />
+          </linearGradient>
+          <filter id="spaceShadow" x="-20%" y="-20%" width="140%" height="150%">
+            <feDropShadow dx="0" dy="0.45" stdDeviation="0.4" floodColor="#000" floodOpacity="0.65" />
+          </filter>
+        </defs>
+
+        {/* connecting lines (behind the outline, so they grow out of it) */}
+        <g fill="url(#spaceLine)">
+          <polygon points="24.1,19.3 51.5,19.75 51.5,19.95 24.1,20.4" />
+          <polygon points="23.4,21.1 48.5,21.35 48.5,21.45 23.4,21.7" />
+          <polygon points="24.1,53.1 51.5,53.55 51.5,53.75 24.1,54.2" />
+          <polygon points="24.3,54.9 48.5,55.15 48.5,55.25 24.3,55.5" />
+        </g>
+
+        <g transform="translate(4 4)">
           <path
             d="M 6.77 20.5 A 10.4 10.4 0 1 1 15.23 20.5 L 20.2 48.4 Q 20.5 50.8 18.2 50.8 L 3.8 50.8 Q 1.5 50.8 1.8 48.4 Z"
-            fill="url(#spaceKeyGlass)"
-            stroke="url(#spaceKeyRim)"
-            strokeWidth="0.6"
+            fill="url(#spaceGlass)"
+            stroke="url(#spaceRim)"
+            strokeWidth="0.7"
             strokeLinejoin="round"
           />
-          {/* the "2" bulged round to fill the top, the "8" widening with the
-              keyhole's sides (scripts/space-keyhole-digits.py) */}
-          <g fill="url(#spaceKeyBlue)" stroke="rgba(255,255,255,0.85)" strokeWidth="0.2" strokeLinejoin="round" filter="url(#spaceKeyShadow)">
-            <path d={KEY_TWO} />
+          {/* the 8 in the round top, the 2 in the flared base (scripts/space-keyhole-digits.py) */}
+          <g fill="url(#spaceOffer)" stroke="#f4fbff" strokeWidth="0.2" strokeLinejoin="round" filter="url(#spaceShadow)">
             <path d={KEY_EIGHT} />
+            <path d={KEY_TWO} />
+            <text x="11" y="25.2" className="space-emblem__plus" textAnchor="middle" dominantBaseline="central">
+              +
+            </text>
           </g>
-        </svg>
-        <span className="space-big space-big--plus">+</span>
-        <Sparkle className="space-spark space-spark--a" />
-        <Sparkle className="space-spark space-spark--b" />
-      </div>
-      <div className="space-word space-word--pizzas" aria-hidden="true">
-        <span>Medium</span>
-        <span>Pizzas</span>
-      </div>
-      <div className="space-word space-word--wings" aria-hidden="true">
-        <span>Wings</span>
-      </div>
+        </g>
+
+        {/* labels: WINGS centred on the circle; MEDIUM over PIZZAS, PIZZAS
+            stretched to MEDIUM's width and sitting on the 2's baseline; all
+            three end on the same right edge */}
+        <g fill="url(#spaceOffer)" stroke="#f4fbff" strokeWidth="0.2" strokeLinejoin="round" filter="url(#spaceShadow)" className="space-emblem__label">
+          <text x="26.6" y="18.1" fontSize="8.2" textLength="24.9" lengthAdjust="spacingAndGlyphs">
+            WINGS
+          </text>
+          <text x="25.6" y="45.9" fontSize="6.4" textLength="25.9" lengthAdjust="spacingAndGlyphs">
+            MEDIUM
+          </text>
+          <text x="25.6" y="52" fontSize="6.4" textLength="25.9" lengthAdjust="spacingAndGlyphs">
+            PIZZAS
+          </text>
+        </g>
+      </svg>
+      <Sparkle className="space-spark space-spark--a" />
+      <Sparkle className="space-spark space-spark--b" />
+      <Sparkle className="space-spark space-spark--d" />
 
       {/* film grain over everything, to tie the photo food and drawn parts together */}
       <div className="space-grain" aria-hidden="true" />
@@ -134,7 +160,7 @@ export default function SpaceDealCard() {
       {/* 2. the deal */}
       <div className="space-info">
         {/* the keyhole says it visually; this is for screen readers */}
-        <h2 className="space-name">2 Medium Pizzas + 8 Wings</h2>
+        <h2 className="space-name">8 Wings + 2 Medium Pizzas</h2>
         <div className="space-row">
           <div className="space-price">
             ${price}
@@ -168,10 +194,8 @@ export default function SpaceDealCard() {
             #76ff41 94%,
             #e5e9f5 100%
           );
-          /* "2 MEDIUM PIZZAS + 8 WINGS": dark blue at the top to light blue at the bottom */
-          --blue-ramp: linear-gradient(180deg, #1530b8 0%, #2a5cff 35%, #5fb4ff 70%, #c4f1ff 100%);
-          /* the price, top to bottom: pink, purple, blue, yellow, back to pink */
-          --rainbow-rub: linear-gradient(180deg, #ff4fc8 0%, #9b45ff 25%, #3f86ff 48%, #ffe24a 74%, #ff4fc8 100%);
+          /* the price, top to bottom: lavender highlight, violet, deep blue, icy cyan, soft pink */
+          --rainbow-rub: linear-gradient(180deg, #f4d9ff 0%, #9566fa 28%, #3448d9 52%, #83edff 76%, #f09ee8 100%);
           container-type: inline-size;
           position: absolute;
           inset: 0;
@@ -194,7 +218,10 @@ export default function SpaceDealCard() {
         .space-shade {
           position: absolute;
           inset: 0;
-          background: linear-gradient(0deg, rgba(5, 5, 12, 0.85) 0%, rgba(5, 5, 12, 0.55) 22%, rgba(5, 5, 12, 0) 42%);
+          background:
+            /* a little darker over the planet's edge behind MEDIUM PIZZAS */
+            radial-gradient(40% 22% at 22% 66%, rgba(5, 5, 12, 0.45), rgba(5, 5, 12, 0) 100%),
+            linear-gradient(0deg, rgba(5, 5, 12, 0.85) 0%, rgba(5, 5, 12, 0.55) 22%, rgba(5, 5, 12, 0) 42%);
         }
 
         /* ---- UFO ---- */
@@ -345,10 +372,10 @@ export default function SpaceDealCard() {
         /* ---- the food floating in the beam, lit by it ---- */
         .space-food {
           position: absolute;
-          right: 9%;
+          right: 7.2%; /* 10% bigger than before, same centre under the beam */
           top: 15cqw;
-          width: 37cqw;
-          height: 38cqw;
+          width: 40.7cqw;
+          height: 41.8cqw;
           animation: space-lift 5s ease-in-out infinite;
         }
         .space-food img {
@@ -370,75 +397,23 @@ export default function SpaceDealCard() {
           50% { transform: translateY(-1.1cqw); }
         }
 
-        /* ---- "2 + 8" keyhole (sizes in cqw: the SVG's units are cqw too) ---- */
-        .space {
-          --key-x: 4cqw;
-          --key-y: 4cqw;
-        }
-        .space-key {
+        /* ---- the offer emblem (units = cqw) ---- */
+        .space-emblem {
           position: absolute;
-          left: var(--key-x);
-          top: var(--key-y);
-          width: 22cqw;
-          height: 52cqw;
-          filter: drop-shadow(0 0 1.6cqw rgba(66, 223, 255, 0.22));
-        }
-        .space-key__shape {
-          position: absolute;
-          inset: 0;
-          width: 100%;
-          height: 100%;
+          left: 0;
+          top: 0;
+          width: 100cqw;
+          height: 75cqw;
           overflow: visible;
+          pointer-events: none;
+          filter: drop-shadow(0 0 1.4cqw rgba(131, 237, 255, 0.2));
         }
-        .space-big {
-          position: absolute;
-          left: 50%;
-          transform: translate(-50%, -50%);
-          line-height: 1;
-          background: var(--blue-ramp);
-          -webkit-background-clip: text;
-          background-clip: text;
-          color: transparent;
-          -webkit-text-stroke: 0.22cqw rgba(255, 255, 255, 0.85);
-          filter: drop-shadow(0 0.5cqw 0.5cqw rgba(0, 0, 0, 0.65));
-        }
-        .space-big--plus { top: 25.6cqw; font-size: 6.4cqw; }
-
-        /* the words beside the numbers: same chrome, same height as the number */
-        .space-word {
-          position: absolute;
-          display: flex;
-          flex-direction: column;
-          justify-content: center;
+        .space-emblem text {
           font-family: var(--font-display);
           text-transform: uppercase;
-          line-height: 0.92;
-          letter-spacing: 0.02em;
-          background: var(--blue-ramp);
-          -webkit-background-clip: text;
-          background-clip: text;
-          color: transparent;
-          -webkit-text-stroke: 0.16cqw rgba(255, 255, 255, 0.85);
-          filter: drop-shadow(0 0.4cqw 0.4cqw rgba(0, 0, 0, 0.7));
         }
-        .space-word span {
-          background: inherit;
-          -webkit-background-clip: text;
-          background-clip: text;
-        }
-        /* beside the 2: right of the round top, centred on it */
-        .space-word--pizzas {
-          left: calc(var(--key-x) + 23.6cqw);
-          top: calc(var(--key-y) + 11.4cqw);
-          transform: translateY(-50%);
-          font-size: 6.6cqw;
-        }
-        /* beside the 8: right of the wide bottom, centred on it */
-        .space-word--wings {
-          left: calc(var(--key-x) + 21.4cqw);
-          top: calc(var(--key-y) + 39.3cqw);
-          transform: translateY(-50%);
-          font-size: 8.4cqw;
+        .space-emblem__plus {
+          font-size: 7.7px; /* SVG units: about 20% bigger than before */
         }
 
         /* four-point sparkles on the lettering (instead of heavy glow) */
@@ -450,8 +425,10 @@ export default function SpaceDealCard() {
           animation: space-twinkle 3s ease-in-out infinite;
           pointer-events: none;
         }
-        .space :global(.space-spark--a) { right: 0; top: 2cqw; }
-        .space :global(.space-spark--b) { left: -0.6cqw; bottom: 6cqw; width: 3.2cqw; height: 3.2cqw; animation-delay: -1.2s; }
+        .space :global(.space-spark--a) { left: 21.6cqw; top: 3.2cqw; }
+        .space :global(.space-spark--b) { left: 2.4cqw; top: 49cqw; width: 3.2cqw; height: 3.2cqw; animation-delay: -1.2s; }
+        /* at the end of the line under WINGS */
+        .space :global(.space-spark--d) { left: 48.6cqw; top: 18.1cqw; width: 3.4cqw; height: 3.4cqw; animation-delay: -0.6s; }
         .space :global(.space-spark--c) { right: -2.6cqw; top: -1.2cqw; animation-delay: -2s; }
         @keyframes space-twinkle {
           0%, 100% { transform: scale(1); opacity: 1; }
@@ -501,6 +478,8 @@ export default function SpaceDealCard() {
           background-clip: text;
           color: transparent;
           -webkit-text-stroke: 0.22cqw #ffffff;
+          transform: scaleX(1.06); /* a touch wider, to anchor the left column */
+          transform-origin: left center;
           /* clean dark-purple extrusion, then one soft shadow */
           filter: drop-shadow(0 0.35cqw 0 #241044) drop-shadow(0 0.25cqw 0 #120826) drop-shadow(0 0.8cqw 0.8cqw rgba(0, 0, 0, 0.75));
         }
@@ -516,7 +495,7 @@ export default function SpaceDealCard() {
           background:
             linear-gradient(180deg, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0) 45%) padding-box,
             linear-gradient(180deg, #0d0a18, #020205) padding-box,
-            linear-gradient(110deg, #ffffff 0%, #42dfff 18%, #6831a6 34%, #f04ac4 50%, #ffffff 58%, #76ff41 74%, #42dfff 90%, #ffffff 100%) border-box;
+            linear-gradient(110deg, #ffffff 0%, #83edff 18%, #3448d9 34%, #9566fa 50%, #f4d9ff 62%, #f09ee8 78%, #83edff 92%, #ffffff 100%) border-box;
           color: #fff;
           font-family: var(--font-display);
           font-size: 4.5cqw;

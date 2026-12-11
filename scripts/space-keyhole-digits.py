@@ -3,9 +3,10 @@
 # the "2" and the "8" for the home page's space promo card
 # (components/promos/SpaceDealCard.js), taken from Red Stone Face Max and
 # warped to fit the keyhole they sit in:
-#   "2": the plain letter stretched a little wider, to fit the round top
-#   "8": squeezed into the bottom part, narrow at the top and wide at the
-#        bottom, following the keyhole's slanted sides
+#   "8": in the round top, squashed down and widened, its outside rounded a
+#        little toward the circle
+#   "2": in the bottom part, narrow at the top with its foot flaring out
+#        along the keyhole's slanted sides
 # Coordinates are the keyhole SVG's own units (viewBox 0 0 22 52), so these
 # numbers must change together with the keyhole path in SpaceDealCard.js.
 import math
@@ -84,15 +85,23 @@ def path(polys, warp):
 
 # keyhole (must match SpaceDealCard.js): circle centre (11, 11) radius 10.4;
 # sides run from (6.77, 20.5) / (15.23, 20.5) down to (1.8, 48.4) / (20.2, 48.4)
-CX, CY, R_IN = 11, 11, 8.9  # the circle the "2" has to fit in (a gap inside the rim)
-TWO_WIDTH = 0.78  # the 2's width vs its height (the font's own 2 is about 0.58)
+CX, CY, R_IN = 11, 11.1, 8.1  # the circle the "8" fits in (an even gap inside the rim)
+EIGHT_WIDTH = 0.86  # the 8's width vs its height: squashed down and widened (the font's own is about 0.6)
+ROUND = 0.25  # a little of a square-to-circle warp, so its outside follows the circle
 
 
-def two_path():
-    """The plain 2, just stretched wider so it fills the round top better,
-    sized so it fits inside the circle."""
-    polys, _ = outline("2")
-    pts = [[((u * 2 - 1) * TWO_WIDTH, v * 2 - 1) for u, v in poly] for poly in polys]
+def eight_path():
+    """The 8 in the round top: compressed vertically, widened, outer edge
+    rounded a little toward the circle, counters kept open."""
+    polys, _ = outline("8")
+
+    def fit(u, v):
+        x, y = (u * 2 - 1) * EIGHT_WIDTH, v * 2 - 1
+        dx = x * math.sqrt(max(0, 1 - y * y / 2))
+        dy = y * math.sqrt(max(0, 1 - x * x / 2))
+        return x + (dx - x) * ROUND, y + (dy - y) * ROUND
+
+    pts = [[fit(u, v) for u, v in poly] for poly in polys]
     far = max(math.hypot(x, y) for poly in pts for x, y in poly)
     k = R_IN / far
     return " ".join(
@@ -100,14 +109,16 @@ def two_path():
     )
 
 
-TOP, BOTTOM, PAD = 30.6, 48.0, 1.5  # the "8": between the "+" and the bottom
+TOP, BOTTOM, PAD = 30.4, 48.0, 1.6  # the "2": between the "+" and the bottom
 
 
 def side_left(y):
     return 6.77 - (y - 20.5) * (6.77 - 1.8) / (48.4 - 20.5)
 
 
-def warp_eight(u, v):
+def warp_two(u, v):
+    """narrow at the top, the foot flaring with the keyhole's sides; straight
+    lines (the diagonal, the foot) stay straight across each row"""
     y = TOP + v * (BOTTOM - TOP)
     left = side_left(y) + PAD
     right = 22 - side_left(y) - PAD
@@ -117,10 +128,11 @@ def warp_eight(u, v):
 js = [
     "// components/promos/spaceKeyDigits.js",
     "// MADE BY scripts/space-keyhole-digits.py: don't edit by hand, run the script again.",
-    "// The keyhole's \"2\" (bulged round) and \"8\" (narrow top, wide bottom), from",
-    "// Red Stone Face Max, in the keyhole SVG's units (viewBox 0 0 22 52).",
-    f'export const KEY_TWO = "{two_path()}";',
-    f'export const KEY_EIGHT = "{path(outline("8")[0], warp_eight)}";',
+    "// The keyhole's \"8\" (squashed and widened into the round top) and \"2\"",
+    "// (narrow top, foot flaring with the sides), from Red Stone Face Max, in the",
+    "// keyhole's units (its top-left corner is 0 0; it is 22 wide and 52 tall).",
+    f'export const KEY_EIGHT = "{eight_path()}";',
+    f'export const KEY_TWO = "{path(outline("2")[0], warp_two)}";',
     "",
 ]
 open("components/promos/spaceKeyDigits.js", "w").write("\n".join(js))
