@@ -113,8 +113,9 @@ export default function SpaceDealCard() {
         <g fill="url(#spaceLine)">
           <polygon points="24.1,19.3 51.5,19.75 51.5,19.95 24.1,20.4" />
           <polygon points="23.4,21.1 48.5,21.35 48.5,21.45 23.4,21.7" />
-          <polygon points="24.1,53.1 51.5,53.55 51.5,53.75 24.1,54.2" />
-          <polygon points="24.3,54.9 48.5,55.15 48.5,55.25 24.3,55.5" />
+          <polygon points="24,52.65 51.5,53.1 51.5,53.3 24,53.75" />
+          {/* carries on the keyhole's bottom edge, starting where the corner rounds off */}
+          <polygon points="21.6,54.45 48.5,54.72 48.5,54.88 21.6,55.15" />
         </g>
 
         <g transform="translate(4 4)">
