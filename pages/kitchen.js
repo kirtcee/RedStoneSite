@@ -14,6 +14,8 @@ import {
   setDoc,
   serverTimestamp,
   deleteField,
+  getDocsFromServer,
+  limit,
 } from "firebase/firestore";
 import { formatMoney } from "../components/Pricing";
 import KitchenItem from "../components/KitchenItem";
@@ -202,6 +204,7 @@ export default function KitchenDashboard() {
   const alertsEnabledRef = useRef(false);
   const audioCtxRef = useRef(null);
   const knownIdsRef = useRef(null); // null until the first snapshot lands
+  const [listenKey, setListenKey] = useState(0); // bumped to re-connect the live order feed
   const [newOrderIds, setNewOrderIds] = useState(() => new Set());
   const flashTimeoutsRef = useRef({});
 
@@ -285,9 +288,11 @@ export default function KitchenDashboard() {
       (snapshot) => {
         const cached = snapshot.metadata.fromCache;
         setFromCacheSince((prev) => (cached ? prev || Date.now() : null));
+        // "estimate": a time the server will fill in (like readyAt) shows
+        // straight away, so Mark ready turns the card burgundy at once
         const liveOrders = snapshot.docs.map((doc) => ({
           id: doc.id,
-          ...doc.data(),
+          ...doc.data({ serverTimestamps: "estimate" }),
         }));
         setOrders(liveOrders);
         setOrdersError(null);
@@ -322,6 +327,42 @@ export default function KitchenDashboard() {
     );
 
     return () => unsubscribe();
+  }, [isStaff, listenKey]);
+
+  // Watchdog: after a tablet sits idle for a long time, the live order feed
+  // can go quiet without any error (an order then only appears when
+  // something else opens a new connection). So: re-connect whenever the
+  // screen comes back or the wifi returns, and every 30 seconds ask the
+  // server directly for open orders; if it has one this screen doesn't,
+  // re-connect at once (the new order then alerts as usual).
+  useEffect(() => {
+    if (!isStaff) return undefined;
+    const relisten = () => setListenKey((k) => k + 1);
+    const onVisible = () => {
+      if (document.visibilityState === "visible") relisten();
+    };
+    const check = async () => {
+      try {
+        const snap = await getDocsFromServer(
+          query(collection(db, "orders"), where("completed", "==", false), orderBy("createdAt", "desc"), limit(30))
+        );
+        const known = knownIdsRef.current;
+        if (known && snap.docs.some((d) => !known.has(d.id))) {
+          console.warn("Kitchen: an order was missing from the live feed, reconnecting");
+          relisten();
+        }
+      } catch {
+        // offline: the "offline" banner already shows; try again next time
+      }
+    };
+    const timer = setInterval(check, 30000);
+    window.addEventListener("online", relisten);
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener("online", relisten);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
   }, [isStaff]);
 
   useEffect(() => {

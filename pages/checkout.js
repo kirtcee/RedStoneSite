@@ -6,6 +6,10 @@ import React, { useEffect, useRef, useState } from "react";
 // erase them. sessionStorage is only for this browser tab and is cleared
 // when the tab is closed. Card numbers are never stored (Stripe holds them).
 const SAVED_FORM_KEY = "rs_checkout_form";
+// name, email and phone, remembered on this device after an order so the
+// next checkout is already filled in ("Not you?" clears them)
+const SAVED_CONTACT_KEY = "rs_contact";
+const CONTACT_KEYS = ["firstName", "lastName", "email", "phone"];
 const EMPTY_FORM = { firstName: "", lastName: "", email: "", phone: "", payment: "", doorPay: "", cashGiven: "" };
 import Link from "next/link";
 import { useRouter } from "next/router";
@@ -259,17 +263,31 @@ export default function CheckoutPage() {
 
   const [summaryOpen, setSummaryOpen] = useState(false);
   const [form, setForm] = useState(EMPTY_FORM);
+  const [remembered, setRemembered] = useState(false); // details filled in from an earlier order
+  const forgetContact = () => {
+    try {
+      localStorage.removeItem(SAVED_CONTACT_KEY);
+    } catch {}
+    setRemembered(false);
+    setForm((f) => ({ ...f, firstName: "", lastName: "", email: "", phone: "" }));
+  };
   // Read the saved details once the page has loaded (not during the server
   // render, so the page doesn't flash), then save every change.
   const formLoaded = useRef(false);
   useEffect(() => {
     try {
       const saved = JSON.parse(sessionStorage.getItem(SAVED_FORM_KEY) || "null");
-      if (saved && typeof saved === "object") {
-        const clean = {};
-        for (const k of Object.keys(EMPTY_FORM)) if (typeof saved[k] === "string") clean[k] = saved[k];
-        setForm((f) => ({ ...f, ...clean }));
+      const clean = {};
+      // details from an earlier order on this device, then anything typed in this visit
+      const known = JSON.parse(localStorage.getItem(SAVED_CONTACT_KEY) || "null");
+      if (known && typeof known === "object") {
+        for (const k of CONTACT_KEYS) if (typeof known[k] === "string" && known[k]) clean[k] = known[k];
+        if (Object.keys(clean).length) setRemembered(true);
       }
+      if (saved && typeof saved === "object") {
+        for (const k of Object.keys(EMPTY_FORM)) if (typeof saved[k] === "string" && saved[k] !== "") clean[k] = saved[k];
+      }
+      setForm((f) => ({ ...f, ...clean }));
     } catch {
       // private browsing or storage blocked: the form just starts empty
     }
@@ -356,6 +374,14 @@ export default function CheckoutPage() {
     }
 
     setPlacing(true);
+    try {
+      localStorage.setItem(
+        SAVED_CONTACT_KEY,
+        JSON.stringify(Object.fromEntries(CONTACT_KEYS.map((k) => [k, String(form[k] || "").trim()])))
+      );
+    } catch {
+      // storage blocked: they'll type it next time
+    }
     const serviceMethod = service === "delivery" ? "Delivery" : "Carryout";
     const firstName = form.firstName.trim();
     const lastName = form.lastName.trim();
@@ -569,6 +595,14 @@ export default function CheckoutPage() {
                 <span>1 of 2</span>
               </div>
               <div className="co-section__body">
+                {remembered && (
+                  <p className="co-remembered">
+                    Filled in from your last order.{" "}
+                    <button type="button" className="co-remembered__clear" onClick={forgetContact}>
+                      Not you? Clear these
+                    </button>
+                  </p>
+                )}
                 {FIELDS.map((f) => (
                   <React.Fragment key={f.key}>
                     <Field
@@ -1107,6 +1141,21 @@ export default function CheckoutPage() {
           font-size: var(--fs-min);
           font-weight: 600;
           color: #d0021b;
+        }
+        .co-remembered {
+          margin: 0 0 10px;
+          font-size: var(--fs-base);
+          font-weight: var(--w-medium);
+        }
+        .co-remembered__clear {
+          padding: 0;
+          border: 0;
+          background: none;
+          font: inherit;
+          font-weight: var(--w-bold);
+          text-decoration: underline;
+          color: inherit;
+          cursor: pointer;
         }
         .co-wrap :global(.co-hint) {
           margin: -6px 0 14px;
