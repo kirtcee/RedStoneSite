@@ -10,8 +10,9 @@
 // lettering with a few four-point sparkles instead of neon glow.
 // Palette: #05050C #241044 #6831A6 #F04AC4 #42DFFF #76FF41 #E5E9F5.
 //
-// Reading order: the stacked "2 + 8" on the left, the UFO lifting the food,
-// then the deal name, price and Order Now at the bottom.
+// Reading order: the chrome keyhole on the left reads as the deal ("2" in
+// the round top with MEDIUM PIZZAS beside it, "+", "8" with WINGS beside
+// it), the UFO lifting the food, then the price and Order Now at the bottom.
 //
 // Fills its box (the home page's 341x254 tile, about 4:3) and scales with it
 // (cqw = percent of the card's width). Movement stops for reduced motion.
@@ -69,13 +70,47 @@ export default function SpaceDealCard() {
         <img className="space-food__stack" src="/images/promos/space-food.webp" alt="" />
       </div>
 
-      {/* 1. stacked "2 + 8" in a metallic capsule */}
-      <div className="space-capsule" aria-hidden="true">
-        <span className="space-big">2</span>
+      {/* 1. "2 + 8" in a keyhole, the words reading out of it:
+          "2" in the round top with MEDIUM PIZZAS beside it, "+" in the neck,
+          "8" in the wide bottom with WINGS beside it. Same chrome as the
+          numbers, so the words read as part of the keyhole. */}
+      <div className="space-key" aria-hidden="true">
+        <svg className="space-key__shape" viewBox="0 0 22 66">
+          <defs>
+            <linearGradient id="spaceKeyRim" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stopColor="#ffffff" />
+              <stop offset="0.22" stopColor="#8f97b8" />
+              <stop offset="0.4" stopColor="#2a2d40" />
+              <stop offset="0.55" stopColor="#e5e9f5" />
+              <stop offset="0.7" stopColor="#42dfff" />
+              <stop offset="0.85" stopColor="#f04ac4" />
+              <stop offset="1" stopColor="#ffffff" />
+            </linearGradient>
+            <linearGradient id="spaceKeyGlass" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stopColor="rgba(5,5,12,0.45)" />
+              <stop offset="1" stopColor="rgba(36,16,68,0.45)" />
+            </linearGradient>
+          </defs>
+          <path
+            d="M 6.77 20.5 A 10.4 10.4 0 1 1 15.23 20.5 L 20.6 62.6 Q 20.9 64.8 18.8 64.8 L 3.2 64.8 Q 1.1 64.8 1.4 62.6 Z"
+            fill="url(#spaceKeyGlass)"
+            stroke="url(#spaceKeyRim)"
+            strokeWidth="0.6"
+            strokeLinejoin="round"
+          />
+        </svg>
+        <span className="space-big space-big--2">2</span>
         <span className="space-big space-big--plus">+</span>
-        <span className="space-big">8</span>
+        <span className="space-big space-big--8">8</span>
         <Sparkle className="space-spark space-spark--a" />
         <Sparkle className="space-spark space-spark--b" />
+      </div>
+      <div className="space-word space-word--pizzas" aria-hidden="true">
+        <span>Medium</span>
+        <span>Pizzas</span>
+      </div>
+      <div className="space-word space-word--wings" aria-hidden="true">
+        <span>Wings</span>
       </div>
 
       {/* film grain over everything, to tie the photo food and drawn parts together */}
@@ -83,10 +118,8 @@ export default function SpaceDealCard() {
 
       {/* 2. the deal */}
       <div className="space-info">
-        <h2 className="space-name">
-          <span>2 Medium Pizzas</span>
-          <span>+ 8 Wings</span>
-        </h2>
+        {/* the keyhole says it visually; this is for screen readers */}
+        <h2 className="space-name">2 Medium Pizzas + 8 Wings</h2>
         <div className="space-row">
           <div className="space-price">
             ${price}
@@ -318,40 +351,31 @@ export default function SpaceDealCard() {
           50% { transform: translateY(-1.1cqw); }
         }
 
-        /* ---- "2 + 8" capsule: metallic outline, dark glass inside ---- */
-        .space-capsule {
-          position: absolute;
-          left: 4%;
-          top: 6%;
-          bottom: 6%;
-          width: 17cqw;
-          display: flex;
-          flex-direction: column;
-          align-items: center;
-          justify-content: space-evenly;
-          border-radius: 999px;
-          background: linear-gradient(180deg, rgba(5, 5, 12, 0.32), rgba(36, 16, 68, 0.28));
-          box-shadow: 0 0 2cqw rgba(66, 223, 255, 0.18), inset 0 0.6cqw 1cqw rgba(255, 255, 255, 0.12),
-            inset 0.8cqw 0 1.2cqw rgba(255, 255, 255, 0.06);
-          backdrop-filter: blur(0.35cqw) saturate(1.2); /* smoked glass: the galaxy shows through, softened */
+        /* ---- "2 + 8" keyhole (sizes in cqw: the SVG's units are cqw too) ---- */
+        .space {
+          --key-x: 4cqw;
+          --key-y: 4cqw;
         }
-        /* reflective metallic outline (only the ring: the middle stays glass) */
-        .space-capsule::before {
-          content: "";
+        .space-key {
+          position: absolute;
+          left: var(--key-x);
+          top: var(--key-y);
+          width: 22cqw;
+          height: 66cqw;
+          filter: drop-shadow(0 0 1.6cqw rgba(66, 223, 255, 0.22));
+        }
+        .space-key__shape {
           position: absolute;
           inset: 0;
-          padding: 0.55cqw;
-          border-radius: inherit;
-          background: linear-gradient(160deg, #ffffff 0%, #8f97b8 22%, #2a2d40 40%, #e5e9f5 55%, #42dfff 70%, #f04ac4 85%, #ffffff 100%);
-          -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-          -webkit-mask-composite: xor;
-          mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
-          pointer-events: none;
+          width: 100%;
+          height: 100%;
+          overflow: visible;
         }
         .space-big {
-          position: relative;
-          font-size: 21.8cqw; /* +15% */
-          line-height: 0.9;
+          position: absolute;
+          left: 50%;
+          transform: translate(-50%, -50%);
+          line-height: 1;
           background: var(--chrome);
           -webkit-background-clip: text;
           background-clip: text;
@@ -359,8 +383,45 @@ export default function SpaceDealCard() {
           -webkit-text-stroke: 0.22cqw rgba(255, 255, 255, 0.85);
           filter: drop-shadow(0 0.5cqw 0.5cqw rgba(0, 0, 0, 0.65));
         }
-        .space-big--plus {
-          font-size: 9cqw;
+        .space-big--2 { top: 11.4cqw; font-size: 16cqw; }
+        .space-big--plus { top: 30.5cqw; font-size: 8cqw; }
+        .space-big--8 { top: 49cqw; font-size: 18cqw; }
+
+        /* the words beside the numbers: same chrome, same height as the number */
+        .space-word {
+          position: absolute;
+          display: flex;
+          flex-direction: column;
+          justify-content: center;
+          font-family: var(--font-display);
+          text-transform: uppercase;
+          line-height: 0.92;
+          letter-spacing: 0.02em;
+          background: var(--chrome);
+          -webkit-background-clip: text;
+          background-clip: text;
+          color: transparent;
+          -webkit-text-stroke: 0.16cqw rgba(255, 255, 255, 0.85);
+          filter: drop-shadow(0 0.4cqw 0.4cqw rgba(0, 0, 0, 0.7));
+        }
+        .space-word span {
+          background: inherit;
+          -webkit-background-clip: text;
+          background-clip: text;
+        }
+        /* beside the 2: right of the round top, centred on it */
+        .space-word--pizzas {
+          left: calc(var(--key-x) + 23.6cqw);
+          top: calc(var(--key-y) + 11.4cqw);
+          transform: translateY(-50%);
+          font-size: 6.6cqw;
+        }
+        /* beside the 8: right of the wide bottom, centred on it */
+        .space-word--wings {
+          left: calc(var(--key-x) + 22.4cqw);
+          top: calc(var(--key-y) + 48.5cqw);
+          transform: translateY(-50%);
+          font-size: 8.4cqw;
         }
 
         /* four-point sparkles on the lettering (instead of heavy glow) */
@@ -372,8 +433,8 @@ export default function SpaceDealCard() {
           animation: space-twinkle 3s ease-in-out infinite;
           pointer-events: none;
         }
-        .space :global(.space-spark--a) { right: 8%; top: 14%; }
-        .space :global(.space-spark--b) { left: 6%; bottom: 20%; width: 3.2cqw; height: 3.2cqw; animation-delay: -1.2s; }
+        .space :global(.space-spark--a) { right: 0; top: 2cqw; }
+        .space :global(.space-spark--b) { left: -0.6cqw; bottom: 10cqw; width: 3.2cqw; height: 3.2cqw; animation-delay: -1.2s; }
         .space :global(.space-spark--c) { right: -2.6cqw; top: -1.2cqw; animation-delay: -2s; }
         @keyframes space-twinkle {
           0%, 100% { transform: scale(1); opacity: 1; }
@@ -393,32 +454,20 @@ export default function SpaceDealCard() {
         /* ---- the deal ---- */
         .space-info {
           position: absolute;
-          left: 26%;
+          left: 28%;
           right: 3.5%;
-          bottom: 5%;
+          bottom: 3%;
         }
-        /* wide, futuristic lettering with a subtle metal finish */
         /* "2 Medium Pizzas + 8 Wings": Red Stone Face, solid off-white (not
            chrome like the price), opened-up spacing, a faint cyan glow and a
            forward slant so it reads as moving */
         .space-name {
-          margin: 0 0 1.4cqw;
-          display: flex;
-          flex-direction: column;
-          align-items: flex-start;
-          font-family: var(--font-face);
-          font-weight: 900;
-          text-transform: uppercase;
-          font-kerning: normal;
-          font-size: 4.25cqw;
-          line-height: 1.12;
-          letter-spacing: 0.06em; /* wider tracking */
-          word-spacing: 0.12em; /* room around the heavy letters and the + */
-          color: #f6f1e7;
-          text-shadow: 0 0 0.9cqw rgba(66, 223, 255, 0.35), 0 0 2.2cqw rgba(66, 223, 255, 0.15),
-            0 0.3cqw 0.5cqw rgba(0, 0, 0, 0.7);
-          transform: skewX(-7deg);
-          transform-origin: left bottom;
+          position: absolute;
+          width: 1px;
+          height: 1px;
+          overflow: hidden;
+          clip: rect(0 0 0 0);
+          white-space: nowrap;
         }
         .space-row {
           display: flex;
@@ -428,7 +477,7 @@ export default function SpaceDealCard() {
         }
         .space-price {
           position: relative;
-          font-size: 13.8cqw;
+          font-size: 12cqw;
           line-height: 0.95;
           background: var(--chrome);
           -webkit-background-clip: text;
