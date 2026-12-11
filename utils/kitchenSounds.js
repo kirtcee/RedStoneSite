@@ -6,7 +6,7 @@
 // because <audio loop> leaves a small gap each time it repeats.
 // To change the sound, replace that file (and bump SOUND_VERSION).
 
-const SOUND_VERSION = 1;
+const SOUND_VERSION = 2; // bump when the file changes, so tablets fetch the new one
 const SOUND_URL = `/sounds/new-order.mp3?v=${SOUND_VERSION}`;
 
 // The file starts with a split second of silence (normal for MP3s), which
