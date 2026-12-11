@@ -111,6 +111,8 @@ Before the day: in Vercel → Settings → Domains, add `redstonepizza.net` and
 `www.redstonepizza.net` and note the DNS records it shows. In Squarespace →
 Domains → DNS, find the email records (MX / TXT) — **never touch those**.
 
+0. [ ] **Claude: remove the 🧪 Test Order button** and `/api/testOrder`
+       (pushed to `mac-handoff` before the merge in step 2).
 1. [ ] **Vercel environment variables for Production** (not just Preview):
        - Stripe **live** keys (`NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY`,
          `STRIPE_SECRET_KEY`)
@@ -119,6 +121,7 @@ Domains → DNS, find the email records (MX / TXT) — **never touch those**.
          `HST_NUMBER`)
        - `CRON_SECRET` (long random text) and `ALERT_EMAILS` (missed-order alert)
        - `NEXT_PUBLIC_SENTRY_DSN`, `NEXT_PUBLIC_POSTHOG_KEY`
+       - reCAPTCHA: `NEXT_PUBLIC_RECAPTCHA_SITE_KEY`, `RECAPTCHA_SECRET_KEY`
 2. [ ] **Merge `mac-handoff` → `main`** (Production deploys automatically).
 3. [ ] **Domain switch**: in Squarespace DNS replace only the website records
        for `@` and `www` with Vercel's; wait until Vercel shows them valid and
@@ -134,9 +137,9 @@ Domains → DNS, find the email records (MX / TXT) — **never touch those**.
        Firebase → Authentication → Settings → Authorized domains.
 7. [ ] **Kitchen app and printer address**: in the kitchen app ☰ > Settings
        > Kitchen address > Change to https://redstonepizza.net/kitchen, log
-       in, then turn "Print tickets from this tablet" off and on again (it
-       picks up the new print address). If the printer's own CloudPRNT is
-       used too, put the new Server URL into the printer. Test Print.
+       in (tick "Remember on this tablet"). Then kitchen Settings > Printer
+       setup > Copy the address, paste it on the Pi bridge page
+       (redstone-bridge.local) under Website tickets, Save, and Test Print.
 8. [ ] **Real order with your own card**, check it reaches the kitchen,
        printer and email, then cancel/refund it from the kitchen screen.
 9. [ ] **Delete test orders** from before launch (Claude can help).
