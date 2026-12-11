@@ -18,6 +18,7 @@
 // (cqw = percent of the card's width). Movement stops for reduced motion.
 import Link from "next/link";
 import { findDealById } from "../../utils/dealCatalog";
+import { KEY_TWO, KEY_EIGHT } from "./spaceKeyDigits";
 
 const DEAL_ID = "twopizzawings";
 
@@ -86,6 +87,16 @@ export default function SpaceDealCard() {
               <stop offset="0.85" stopColor="#f04ac4" />
               <stop offset="1" stopColor="#ffffff" />
             </linearGradient>
+            {/* the numbers: dark blue at the top to light blue at the bottom */}
+            <linearGradient id="spaceKeyBlue" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stopColor="#1530b8" />
+              <stop offset="0.35" stopColor="#2a5cff" />
+              <stop offset="0.7" stopColor="#5fb4ff" />
+              <stop offset="1" stopColor="#c4f1ff" />
+            </linearGradient>
+            <filter id="spaceKeyShadow" x="-20%" y="-20%" width="140%" height="150%">
+              <feDropShadow dx="0" dy="0.45" stdDeviation="0.4" floodColor="#000" floodOpacity="0.65" />
+            </filter>
             <linearGradient id="spaceKeyGlass" x1="0" y1="0" x2="0" y2="1">
               <stop offset="0" stopColor="rgba(5,5,12,0.45)" />
               <stop offset="1" stopColor="rgba(36,16,68,0.45)" />
@@ -98,10 +109,14 @@ export default function SpaceDealCard() {
             strokeWidth="0.6"
             strokeLinejoin="round"
           />
+          {/* the "2" bulged round to fill the top, the "8" widening with the
+              keyhole's sides (scripts/space-keyhole-digits.py) */}
+          <g fill="url(#spaceKeyBlue)" stroke="rgba(255,255,255,0.85)" strokeWidth="0.2" strokeLinejoin="round" filter="url(#spaceKeyShadow)">
+            <path d={KEY_TWO} />
+            <path d={KEY_EIGHT} />
+          </g>
         </svg>
-        <span className="space-big space-big--2">2</span>
         <span className="space-big space-big--plus">+</span>
-        <span className="space-big space-big--8">8</span>
         <Sparkle className="space-spark space-spark--a" />
         <Sparkle className="space-spark space-spark--b" />
       </div>
@@ -387,9 +402,7 @@ export default function SpaceDealCard() {
           -webkit-text-stroke: 0.22cqw rgba(255, 255, 255, 0.85);
           filter: drop-shadow(0 0.5cqw 0.5cqw rgba(0, 0, 0, 0.65));
         }
-        .space-big--2 { top: 11.4cqw; font-size: 15.5cqw; }
         .space-big--plus { top: 24.6cqw; font-size: 6.4cqw; }
-        .space-big--8 { top: 35.6cqw; font-size: 14cqw; }
 
         /* the words beside the numbers: same chrome, same height as the number */
         .space-word {
