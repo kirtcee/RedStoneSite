@@ -127,10 +127,15 @@ Domains → DNS, find the email records (MX / TXT) — **never touch those**.
        for `@` and `www` with Vercel's; wait until Vercel shows them valid and
        the site loads on redstonepizza.net. Vercel's records (both domains are
        already connected to red-stone-site, Production):
-       - `@`   **A**     `216.150.1.1`
-       - `www` **CNAME** `f43188f6b224d40e.vercel-dns-017.com`
-       Never touch the email records (MX, TXT). Don't use "Vercel DNS" /
+       - `@`   **A**     `198.49.23.145` -> `216.150.1.1`
+       - `www` **CNAME** `ext-sq.squarespace.com` -> `f43188f6b224d40e.vercel-dns-017.com`
+       Both are under Squarespace > Domains > DNS > Custom records. Leave
+       everything else: Email Forwarding preset (MX mailgun, TXT spf),
+       Domain Connect, send / rsend / resend._domainkey (order emails),
+       mx._domainkey, _dmarc, openai-business-claim. Don't use "Vercel DNS" /
        nameservers (that would move email too).
+       Optional, the day before: lower those two records' TTL (4 hrs now) to
+       the smallest option, same Data, so the switch reaches people faster.
 4. [ ] **Stripe live webhook**: new destination
        `https://redstonepizza.net/api/stripeWebhook` (events
        `payment_intent.succeeded` AND `payment_intent.amount_capturable_updated`, no `#`), put its `whsec_` secret in
