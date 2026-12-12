@@ -1,5 +1,5 @@
 # Run from the project folder:  python3 scripts/angled-pizzas.py
-# (needs Pillow, numpy, scipy). Makes public/images/pizzas/angled/<name>.webp
+# (needs Pillow, numpy, scipy). Add names after the command to redo only those. Makes public/images/pizzas/angled/<name>.webp
 # from the photos in source-photos/pizzas-angled/ (pizzas on a black
 # background): cuts the pizza out, trims it, and saves it at the same width
 # as before (760px) so every card and cover keeps its size.
@@ -12,9 +12,15 @@ from scipy import ndimage
 SRC = "source-photos/pizzas-angled"
 OUT = "public/images/pizzas/angled"
 WIDTH, HEIGHT = 760, 481  # every angled pizza is exactly this size, like the old set, so layouts don't shift
-NAMES = ["bourbon", "canadian", "deluxe", "hawaiian", "meat-lover", "pepperoni", "veggie-lover"]
+NAMES = [
+    "bourbon", "canadian", "deluxe", "hawaiian", "meat-lover", "pepperoni", "veggie-lover",
+    "butter-chicken", "greek", "loaded-veggie", "mexican", "shahi-paneer", "shawarma",
+]
 
-for n in NAMES:
+import sys
+
+# python3 scripts/angled-pizzas.py greek mexican  -> only those (the rest stay as they are)
+for n in sys.argv[1:] or NAMES:
     im = Image.open(f"{SRC}/{n}.png").convert("RGB")
     a = np.asarray(im).astype(int)
     # background: very dark pixels connected to the edges
