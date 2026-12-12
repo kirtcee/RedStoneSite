@@ -108,7 +108,10 @@ cart, the kitchen header wrapping, a new louder order sound.
 ## 2. Launch day (do in this order; Claude walks you through it)
 ---------------------------------------------------------------------------
 Before the day: done. Both domains are connected in Vercel (Domains,
-red-stone-site), records below in step 3. In Squarespace →
+red-stone-site), records below in step 3.
+Stripe: live account activated (no banners, bank account set for payouts).
+Live keys are in Stripe > Developers > API keys (test mode OFF); they go
+straight into Vercel in step 1. In Squarespace →
 Domains → DNS, find the email records (MX / TXT) — **never touch those**.
 
 0. [ ] **Claude: remove the 🧪 Test Order button** and `/api/testOrder`
