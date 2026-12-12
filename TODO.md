@@ -107,8 +107,8 @@ cart, the kitchen header wrapping, a new louder order sound.
 ---------------------------------------------------------------------------
 ## 2. Launch day (do in this order; Claude walks you through it)
 ---------------------------------------------------------------------------
-Before the day: in Vercel → Settings → Domains, add `redstonepizza.net` and
-`www.redstonepizza.net` and note the DNS records it shows. In Squarespace →
+Before the day: done. Both domains are connected in Vercel (Domains,
+red-stone-site), records below in step 3. In Squarespace →
 Domains → DNS, find the email records (MX / TXT) — **never touch those**.
 
 0. [ ] **Claude: remove the 🧪 Test Order button** and `/api/testOrder`
@@ -125,7 +125,12 @@ Domains → DNS, find the email records (MX / TXT) — **never touch those**.
 2. [ ] **Merge `mac-handoff` → `main`** (Production deploys automatically).
 3. [ ] **Domain switch**: in Squarespace DNS replace only the website records
        for `@` and `www` with Vercel's; wait until Vercel shows them valid and
-       the site loads on redstonepizza.net.
+       the site loads on redstonepizza.net. Vercel's records (both domains are
+       already connected to red-stone-site, Production):
+       - `@`   **A**     `216.150.1.1`
+       - `www` **CNAME** `f43188f6b224d40e.vercel-dns-017.com`
+       Never touch the email records (MX, TXT). Don't use "Vercel DNS" /
+       nameservers (that would move email too).
 4. [ ] **Stripe live webhook**: new destination
        `https://redstonepizza.net/api/stripeWebhook` (events
        `payment_intent.succeeded` AND `payment_intent.amount_capturable_updated`, no `#`), put its `whsec_` secret in
