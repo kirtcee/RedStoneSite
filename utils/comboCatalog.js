@@ -8,6 +8,7 @@ export const comboData = [
   {
     type: "Two Pizzas",
     combos: [
+      { id: "2sml", name: "2 Small Pizzas", subtitle: "3 toppings each, 2 dips", items: ["pizza1", "pizza2"] },
       { id: "2med", name: "2 Medium Pizzas", subtitle: "3 toppings each, 2 dips", items: ["pizza1", "pizza2"] },
       { id: "2lrg", name: "2 Large Pizzas",  subtitle: "3 toppings each, 2 dips", items: ["pizza1", "pizza2"] },
       { id: "2xl",  name: "2 X-Large Pizzas", subtitle: "3 toppings each, 2 dips", items: ["pizza1", "pizza2"] },
@@ -61,6 +62,7 @@ export const dealCombos = [
 
 // thumbnails (swap to real paths when ready)
 const comboImages = {
+  "2sml": "/images/deals/small-2pizzas.jpg",
   "2med": "/images/combos/2-medium.jpg",
   "2lrg": "/images/combos/2-large.jpg",
   "2xl": "/images/combos/2-xl.jpg",
@@ -79,7 +81,7 @@ export const comboSections = comboData;
 export const comboThumbFor = (id) => comboImages[id] || fallbackImg;
 
 export const comboDefaultSize = {
-  "2med": "12", "2lrg": "14", "2xl": "16",
+  "2sml": "10", "2med": "12", "2lrg": "14", "2xl": "16",
   medCombo: "12", lrgCombo: "14", xlCombo: "16",
   smallCombo: "10", lrgCombo2: "14", takecare: "14",
   feed4: "14", party: "14",
@@ -125,7 +127,9 @@ export function comboUpgradeTitle(comboId) {
   return comboId === "feed4" ? "Add More Wings" : "Upgrade";
 }
 
-// Toppings per pizza included in a combo's price.
+// Toppings per pizza included in a combo's price. They're shared between the
+// combo's pizzas (two 3-topping pizzas = 6 toppings to split any way; see
+// priceComboToppingBonus in components/Pricing.js).
 export function comboIncludedToppings(comboId) {
   return findComboById(comboId)?.includedToppings ?? 3;
 }

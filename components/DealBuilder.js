@@ -23,10 +23,22 @@ import React, { useState, useMemo, useEffect } from "react";
 import PizzaBuilder from "./PizzaBuilder";
 import WingsBuilder from "./WingsBuilder";
 import SideBuilder from "./SideBuilder";
-import { formatMoney, describePizzaFull } from "./Pricing";
+import { formatMoney, describePizzaFull, sharedToppings } from "./Pricing";
 import { useCart } from "./CartSystem";
 import DebugPizzaOverlay from "./modals/DebugPizzaOverlay";
 import { findDealById, dealSlotConfig } from "../utils/dealCatalog";
+
+// A bundle deal's pizzas share their toppings (two 1-topping pizzas = 2 to
+// split any way). For the pizza builder's note: the combined total, and how
+// many the other pizzas already use. buildFor(slot) returns that slot's pizza.
+function bundleToppingPool(deal, slotKey, buildFor) {
+  if (deal?.mode !== "bundle") return null;
+  const pizzaSlots = (deal.items || []).filter((k) => deal.build?.[k]?.itemType === "pizza-byo");
+  if (pizzaSlots.length < 2 || !pizzaSlots.includes(slotKey)) return null;
+  const total = pizzaSlots.reduce((n, k) => n + (Number(deal.build[k].includedToppings) || 0), 0);
+  const others = pizzaSlots.filter((k) => k !== slotKey).map((k) => ({ build: buildFor(k), included: 0 }));
+  return { total, usedElsewhere: sharedToppings(others).used, pizzas: pizzaSlots.length };
+}
 
 const RED = "#E91E28"; // kept only for the destructive "Discard coupon" button
 const MAROON = "#8b1a1a";
@@ -600,6 +612,15 @@ export default function DealBuilder({ onClose: onCloseProp }) {
       <DealSubBuilder
         itemType={customizing?.itemType || null}
         config={currentConfig}
+        toppingPool={
+          isBundle && customizing
+            ? bundleToppingPool(
+                deal,
+                customizing.slotKey,
+                (k) => bundleItems[k] || existingLines.find((it) => it.deal?.slot === k)
+              )
+            : null
+        }
         initialData={currentInitialData}
         onSave={handleSubBuilderResult}
         onClose={() => setCustomizing(null)}
@@ -702,7 +723,7 @@ export default function DealBuilder({ onClose: onCloseProp }) {
 // The item builder for one deal item (pizza / wings / side), opened over
 // the coupon wizard or straight from the cart when editing a coupon item.
 // Each builder is locked to what the deal allows (size, piece count...).
-function DealSubBuilder({ itemType, config, initialData, onSave, onClose }) {
+function DealSubBuilder({ itemType, config, initialData, onSave, onClose, toppingPool = null }) {
   return (
     <>
       <DebugPizzaOverlay open={itemType === "pizza-byo"} onClose={onClose} mode="portal" blockRogue>
@@ -710,6 +731,7 @@ function DealSubBuilder({ itemType, config, initialData, onSave, onClose }) {
           <PizzaBuilder
             initialData={initialData}
             includedToppings={config.includedToppings}
+            toppingPool={toppingPool}
             lockedSize={config.size}
             allowSizeChoice={false}
             forceResponsiveStack
@@ -766,7 +788,7 @@ function DealSubBuilder({ itemType, config, initialData, onSave, onClose }) {
 // "Edit" on a cart item that belongs to a coupon: reopens that item's
 // builder locked to the deal's rules, and keeps it on the coupon.
 export function DealItemEditor({ item, onClose }) {
-  const { updateItem, appliedDeals } = useCart();
+  const { updateItem, appliedDeals, items: cartItems } = useCart();
   const ref = item?.deal?.ref;
   const slot = item?.deal?.slot;
   const inst = (appliedDeals || []).find((d) => d.id === ref);
@@ -811,6 +833,9 @@ export function DealItemEditor({ item, onClose }) {
     <DealSubBuilder
       itemType={config.itemType}
       config={config}
+      toppingPool={bundleToppingPool(deal, slot, (k) =>
+        (cartItems || []).find((it) => it?.deal?.ref === ref && it.deal.slot === k)
+      )}
       initialData={item}
       onSave={save}
       onClose={onClose}

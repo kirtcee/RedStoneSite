@@ -7,7 +7,7 @@ import WingsBuilder from "./WingsBuilder";
 import SideBuilder from "./SideBuilder";
 import PopsPicker from "./PopsPicker";
 import TwoLiterPicker from "./TwoLiterPicker";
-import { priceLineItem, formatMoney, describePizzaFull } from "./Pricing";
+import { priceLineItem, formatMoney, describePizzaFull, sharedToppings } from "./Pricing";
 import { useCart } from "./CartSystem";
 import DebugPizzaOverlay from "./modals/DebugPizzaOverlay";
 import ItemCheck from "./ItemCheck";
@@ -482,6 +482,18 @@ export default function ComboBuilder({
             allowNote={false}
             initialData={savedItems[customizingItem.id] || {}}
             includedToppings={comboIncludedToppings(selectedCombo?.id)}
+            toppingPool={(() => {
+              // the combo's pizzas share their toppings (3 each -> 6 between two)
+              const pizzaKeys = (selectedCombo?.items || []).filter((k) => k.startsWith("pizza"));
+              const others = pizzaKeys
+                .filter((k) => k !== customizingItem.id)
+                .map((k) => ({ build: savedItems[k], included: 0 }));
+              return {
+                total: comboIncludedToppings(selectedCombo?.id) * pizzaKeys.length,
+                usedElsewhere: sharedToppings(others).used,
+                pizzas: pizzaKeys.length,
+              };
+            })()}
             lockedSize={pizzaSize}
             allowSizeChoice={false}
             forceResponsiveStack

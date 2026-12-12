@@ -42,6 +42,9 @@ export default function PizzaBuilder({
   pizzaName = "",
   onSave = () => {},
   includedToppings = null, // informational only — e.g. 3 for combo pizzas ("3 included, extra cost more")
+  // Combos and bundle deals share their toppings between the pizzas:
+  // { total: 6, usedElsewhere: 4, pizzas: 2 } (informational, like includedToppings)
+  toppingPool = null,
   lockedSize = null,
   allowSizeChoice = true,
   forceResponsiveStack = false
@@ -460,8 +463,11 @@ const LEFT_COL  = PB_TOTAL - PB_GAP - RIGHT_COL;               // ≈ 475
     cheeseCoverage,
     secondAmount,
   });
-  const showIncludedNotice = !!includedToppings;
-  const isOverIncluded = showIncludedNotice && currentWeightedCount > includedToppings;
+  const pooled = !!toppingPool && toppingPool.pizzas > 1;
+  // toppings still included on this pizza (the rest of the shared pool)
+  const includedHere = pooled ? Math.max(0, toppingPool.total - (toppingPool.usedElsewhere || 0)) : includedToppings;
+  const showIncludedNotice = !!includedToppings || pooled;
+  const isOverIncluded = showIncludedNotice && currentWeightedCount > includedHere;
   const extraRateForNotice = (() => {
     const sizeKey = lockedSize === "slab" ? "slab" : sizeMapUIToPrice[String(selectedSize)] || String(selectedSize);
     return PRICES.byo[sizeKey]?.extra ?? 0;
@@ -1025,7 +1031,20 @@ const VRule = () => <div style={{ width: 1, alignSelf: "stretch", background: LI
                   color: "#333"
                 }}
               >
-                {includedToppings} topping{includedToppings === 1 ? "" : "s"} included.
+                {pooled ? (
+                  <>
+                    {toppingPool.total} toppings included, shared between {toppingPool.pizzas === 2 ? "both" : `all ${toppingPool.pizzas}`} pizzas.
+                    {toppingPool.usedElsewhere > 0
+                      ? ` The other pizza${toppingPool.pizzas > 2 ? "s use" : " uses"} ${toppingPool.usedElsewhere}, so ${includedHere} ${
+                          includedHere === 1 ? "is" : "are"
+                        } included on this one.`
+                      : ` Split them any way you like.`}
+                  </>
+                ) : (
+                  <>
+                    {includedToppings} topping{includedToppings === 1 ? "" : "s"} included.
+                  </>
+                )}
                 {` Additional toppings cost ${formatMoney(extraRateForNotice)} each. Toppings marked * count as 2.`}
               </p>
             )}

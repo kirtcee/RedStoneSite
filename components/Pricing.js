@@ -112,6 +112,7 @@ export const PRICES = {
 
   combos: {
     // Two Pizzas
+    "2sml": 2199, // 2 Small Pizzas (3 toppings each, 2 dips)
     "2med": 2599, // 2 Medium Pizzas (3 toppings each, 2 dips)
     "2lrg": 2999, // 2 Large Pizzas ...
     "2xl":  3799, // 2 XL Pizzas ...
@@ -135,7 +136,7 @@ export const PRICES = {
 
   // How many total dip units are bundled free into each combo before $1/each kicks in.
   comboIncludedDips: {
-    "2med": 2, "2lrg": 2, "2xl": 2,
+    "2sml": 2, "2med": 2, "2lrg": 2, "2xl": 2,
     medCombo: 2, lrgCombo: 2, xlCombo: 2,
     smallCombo: 1, lrgCombo2: 1,
     takecare: 2,
@@ -353,14 +354,29 @@ export function priceComboToppingBonus(comboItem) {
 
   const items = comboItem?.meta?.items || {};
   const included = comboIncludedToppings(comboItem?.comboId); // 3, or 2 for Feed 4 / Party
-  let bonus = 0;
-  Object.values(items).forEach((sub) => {
-    if (!sub || !Array.isArray(sub.toppings)) return; // only pizza sub-items have toppings
-    const w = weightedToppingCount(sub);
-    if (w > included) bonus += (w - included) * extraRate;
+  // The combo's toppings are shared between its pizzas: two 3-topping pizzas
+  // = 6 toppings to split any way (5 + 1, or 6 on one and a plain cheese).
+  // Only what goes past the combined total costs extra.
+  const pizzas = Object.values(items).filter((sub) => sub && Array.isArray(sub.toppings)); // only pizza sub-items have toppings
+  const used = pizzas.reduce((n, sub) => n + weightedToppingCount(sub), 0);
+  let bonus = Math.max(0, used - included * pizzas.length) * extraRate;
+  pizzas.forEach((sub) => {
     bonus += altBaseCents(sub);
   });
   return bonus;
+}
+
+// Toppings shared between the pizzas of a combo or bundle deal: how many are
+// included in total and how many the pizzas use (weighted: extra or
+// premium toppings count as 2). For the builders' "toppings combined" note.
+export function sharedToppings(pizzas = []) {
+  return pizzas.reduce(
+    (t, p) => ({
+      included: t.included + (Number(p?.included) || 0),
+      used: t.used + (p?.build && Array.isArray(p.build.toppings) ? weightedToppingCount(p.build) : 0),
+    }),
+    { included: 0, used: 0 }
+  );
 }
 
 // Extra-topping cost (in cents) for one deal unit's pizza build, beyond
@@ -786,13 +802,14 @@ export function describeByoPizzaSections(data = {}) {
 
 // Paid extras on one line (all units) that a deal still charges for: extra
 // toppings beyond what the deal includes, dips, gravy, dairy-free cheese.
-function dealLineExtras(config, item) {
+function dealLineExtras(config, item, { pooledToppings = false } = {}) {
   const qty = Math.max(1, Number(item?.qty) || 1);
   switch (item?.type) {
     case "pizza-byo": {
       const dips = pizzaDipCents(item.dips); // first dip free, same as a regular pizza
       const dairyFree = item.dairyFreeCheese ? PRICES.dairyFreeCheese : 0;
-      return (priceDealPizzaOverage(config, item) + dips + dairyFree + altBaseCents(item)) * qty;
+      const toppings = pooledToppings ? 0 : priceDealPizzaOverage(config, item); // bundles charge them together
+      return (toppings + dips + dairyFree + altBaseCents(item)) * qty;
     }
     case "wings":
     case "side": {
@@ -869,9 +886,22 @@ export function priceCart(items = [], appliedDeals = [], service = null) {
         const qty = unitsOf(it);
         const regularLine = lines[it.id].regularCents;
         const regularUnit = Math.round(regularLine / qty);
-        const extrasUnit = Math.round(dealLineExtras(deal.build[k], { ...it, qty: 1 }));
-        return { it, qty, regularLine, regularUnit, extrasUnit };
+        const extrasUnit = Math.round(dealLineExtras(deal.build[k], { ...it, qty: 1 }, { pooledToppings: true }));
+        return { it, qty, regularLine, regularUnit, extrasUnit, slot: k };
       });
+      // The bundle's pizza toppings are shared (two 1-topping pizzas = 2
+      // toppings to split any way); only what goes past the combined total
+      // costs extra, charged on the last pizza.
+      const pizzaParts = parts.filter((p) => deal.build[p.slot]?.itemType === "pizza-byo" && p.it.type === "pizza-byo");
+      if (pizzaParts.length) {
+        const { included, used } = sharedToppings(
+          pizzaParts.map((p) => ({ build: p.it, included: deal.build[p.slot].includedToppings }))
+        );
+        const cfg = deal.build[pizzaParts[pizzaParts.length - 1].slot];
+        const sizeKey = sizeMapUIToPrice[String(cfg.size)] || String(cfg.size);
+        const rate = PRICES.byo[sizeKey]?.extra || 0;
+        pizzaParts[pizzaParts.length - 1].extrasUnit += Math.max(0, used - included) * rate;
+      }
       const regularBundle = parts.reduce((s, p) => s + p.regularUnit, 0);
       const dealBundle = (Number(deal.price) || 0) + parts.reduce((s, p) => s + p.extrasUnit, 0);
       if (dealBundle >= regularBundle) {

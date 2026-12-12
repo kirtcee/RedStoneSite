@@ -48,3 +48,23 @@ for toppings, slug in PHOTOS.items():
         out = f"{PUB}/deals/{name}-{toppings}topping.jpg"
         c.convert("RGB").save(out, "JPEG", quality=85, optimize=True, progressive=True)
         print("saved", out, im.size)
+
+# ---- 2 pizzas, 3 toppings each, by size: {small,medium,large,xl}-2pizzas.jpg
+# Same canvas and table line as above. Two 3-topping pizzas (Deluxe at the
+# back left, Canadian in front on the right), overlapping a little, each
+# pizza's width in proportion to its real size, so the four sizes compare.
+TWO_XL_WIDTH = 0.58 * W  # each 16" pizza; two of them (overlapping) fit the canvas
+for name, inches in SIZES.items():
+    k = inches / 16
+    back = pizza("deluxe", TWO_XL_WIDTH * k)
+    front = pizza("canadian", TWO_XL_WIDTH * k)
+    c = Image.new("RGBA", (W, H), (255, 255, 255, 255))
+    floor = round(H * 0.72)
+    overlap = round(back.width * 0.30)
+    total = back.width + front.width - overlap
+    x0 = (W - total) // 2
+    place(c, back, x0, floor - back.height - round(40 * k), k)  # a touch further back
+    place(c, front, x0 + back.width - overlap, floor - front.height, k)
+    out = f"{PUB}/deals/{name}-2pizzas.jpg"
+    c.convert("RGB").save(out, "JPEG", quality=85, optimize=True, progressive=True)
+    print("saved", out)
