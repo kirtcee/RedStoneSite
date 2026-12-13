@@ -116,7 +116,7 @@ Domains → DNS, find the email records (MX / TXT) — **never touch those**.
 
 0. [x] **Claude: remove the 🧪 Test Order button** and `/api/testOrder`
        (pushed to `mac-handoff` before the merge in step 2).
-1. [ ] **Vercel environment variables for Production** (not just Preview):
+1. [x] **Vercel environment variables for Production** (not just Preview):
        - Stripe **live** keys (`NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY`,
          `STRIPE_SECRET_KEY`)
        - Firebase + Firebase Admin, both Google Maps keys, store lat/lng
@@ -125,8 +125,11 @@ Domains → DNS, find the email records (MX / TXT) — **never touch those**.
        - `CRON_SECRET` (long random text) and `ALERT_EMAILS` (missed-order alert)
        - `NEXT_PUBLIC_SENTRY_DSN`, `NEXT_PUBLIC_POSTHOG_KEY`
        - reCAPTCHA: `NEXT_PUBLIC_RECAPTCHA_SITE_KEY`, `RECAPTCHA_SECRET_KEY`
-2. [ ] **Merge `mac-handoff` → `main`** (Production deploys automatically).
-3. [ ] **Domain switch**: in Squarespace DNS replace only the website records
+2. [x] **Merge `mac-handoff` → `main`** (Production deploys automatically).
+3. [x] **Domain switch** (done Dec 13; needed Vercel > Settings >
+       Environments > Production > "Auto-assign Custom Production Domains" ON,
+       otherwise new builds never reach the domain and SSL hangs on
+       "Generating"): in Squarespace DNS replace only the website records
        for `@` and `www` with Vercel's; wait until Vercel shows them valid and
        the site loads on redstonepizza.net. Vercel's records (both domains are
        already connected to red-stone-site, Production):
@@ -139,7 +142,7 @@ Domains → DNS, find the email records (MX / TXT) — **never touch those**.
        nameservers (that would move email too).
        Optional, the day before: lower those two records' TTL (4 hrs now) to
        the smallest option, same Data, so the switch reaches people faster.
-4. [ ] **Stripe live webhook**: new destination
+4. [x] **Stripe live webhook**: new destination
        `https://redstonepizza.net/api/stripeWebhook` (events
        `payment_intent.succeeded` AND `payment_intent.amount_capturable_updated`, no `#`), put its `whsec_` secret in
        `STRIPE_WEBHOOK_SECRET` (Production), redeploy.
