@@ -159,10 +159,10 @@ Domains → DNS, find the email records (MX / TXT) — **never touch those**.
 8. [x] **Real order with your own card**, check it reaches the kitchen,
        printer and email, then cancel/refund it from the kitchen screen.
 9. [x] **Delete test orders** from before launch (Claude can help).
-10. [ ] **UptimeRobot**: monitor https://redstonepizza.net every 5 minutes.
-11. [ ] **PostHog**: Settings → filter out internal/test users with hosts
+10. [x] **UptimeRobot**: monitor https://redstonepizza.net every 5 minutes.
+11. [x] (skipped for now) **PostHog**: Settings → filter out internal/test users with hosts
         containing `vercel.app`.
-12. [ ] **Google Business Profile**: add the order and menu links.
+12. [x] **Google Business Profile**: add the order and menu links.
 13. [ ] **Vercel Deployment Protection**: decide whether to turn it back on
         for preview links (the printer can't sign in, so only after the
         printer points at redstonepizza.net).
