@@ -168,19 +168,6 @@ export default function KitchenDashboard() {
     }
   };
 
-  // TEMPORARY test button (pages/api/testOrder.js). Remove before launch.
-  const [testBusy, setTestBusy] = useState(false);
-  const placeTestOrder = async () => {
-    if (testBusy) return;
-    setTestBusy(true);
-    try {
-      await staffPost("/api/testOrder", {});
-    } catch (err) {
-      alert(`Couldn't place a test order.\n${err.message}`);
-    } finally {
-      setTestBusy(false);
-    }
-  };
   const nudgeBeforeAccept = (id, step) =>
     setAdjusts((a) => ({ ...a, [id]: cleanAdjust((a[id] || 0) + step) }));
   const acceptOrder = (id) =>
@@ -547,10 +534,6 @@ export default function KitchenDashboard() {
             <KitchenSoldOut />
             <button type="button" className="kh-btn" onClick={() => setShowWait(true)}>
               Wait {waitTimes.carryout} / {waitTimes.delivery}m
-            </button>
-            {/* TEMPORARY: remove before launch */}
-            <button className="kh-btn kitchen-test" disabled={testBusy} onClick={placeTestOrder}>
-              {testBusy ? "Placing..." : "🧪 Test"}
             </button>
           </div>
         </div>
@@ -1044,7 +1027,6 @@ export default function KitchenDashboard() {
         :global(.kh-btn--ok) { background: #0b7a3b; }
         :global(.kh-btn--alert) { background: #c62828; }
         :global(.kh-btn--warn) { background: #a86b00; }
-        .kitchen-test { background: #6a1b9a !important; }
         .kh-drawer-bg {
           position: fixed;
           inset: 0;

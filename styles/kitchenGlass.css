@@ -53,7 +53,6 @@ html .kitchen.kitchen--glass .kh-tab.is-on .kh-tab__n { background: #0b1f44; col
 html .kitchen.kitchen--glass .kh-btn--ok { background: rgba(28, 160, 85, 0.7); }
 html .kitchen.kitchen--glass .kh-btn--alert { background: rgba(225, 45, 45, 0.75); }
 html .kitchen.kitchen--glass .kh-btn--warn { background: rgba(230, 150, 20, 0.75); }
-html .kitchen.kitchen--glass .kitchen-test { background: rgba(140, 60, 200, 0.7) !important; }
 
 /* status strips and messages */
 html .kitchen.kitchen--glass .kh--ok { color: rgba(255, 255, 255, 0.9); }

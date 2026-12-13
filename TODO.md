@@ -15,7 +15,7 @@ branch; merging it into `main` is what puts it on the live site.
 - [x] **Privacy Policy and Terms**: reviewed, approved.
 
 ### Small code fixes (Claude)
-- [ ] **Remove the kitchen "Test Order" button** (`pages/api/testOrder.js`
+- [x] **Remove the kitchen "Test Order" button** (`pages/api/testOrder.js`
       and the button in `pages/kitchen.js`) and delete the test orders:
       Claude does this first thing on launch day.
 - [x] Desktop home page DELIVERY / CARRYOUT buttons: styles fixed.
@@ -114,7 +114,7 @@ Live keys are in Stripe > Developers > API keys (test mode OFF); they go
 straight into Vercel in step 1. In Squarespace →
 Domains → DNS, find the email records (MX / TXT) — **never touch those**.
 
-0. [ ] **Claude: remove the 🧪 Test Order button** and `/api/testOrder`
+0. [x] **Claude: remove the 🧪 Test Order button** and `/api/testOrder`
        (pushed to `mac-handoff` before the merge in step 2).
 1. [ ] **Vercel environment variables for Production** (not just Preview):
        - Stripe **live** keys (`NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY`,
