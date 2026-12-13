@@ -793,6 +793,13 @@ export default function CheckoutPage() {
                   {form.payment === "card" && (
                     <StripeCardPayment ref={cardRef} amountCents={grandTotal} hold={cardHold} onMethodChange={setCardMethod} />
                   )}
+                  {/* Stripe's own box only says "another step will appear"; say how to start it */}
+                  {form.payment === "card" && (cardMethod === "apple_pay" || cardMethod === "google_pay") && (
+                    <p className="co-walletHint">
+                      Tap the <strong>Pay with {cardMethod === "apple_pay" ? "Apple Pay" : "Google Pay"}</strong> button below
+                      to open {cardMethod === "apple_pay" ? "Apple Pay" : "Google Pay"} and finish paying.
+                    </p>
+                  )}
                   {errors.payment && (
                     <div id="co-pay-err" className="co-error">
                       {errors.payment}
@@ -1154,6 +1161,19 @@ export default function CheckoutPage() {
           font-size: var(--fs-min);
           font-weight: 600;
           color: #d0021b;
+        }
+        .co-walletHint {
+          margin: 10px 0 0;
+          padding: 10px 14px;
+          border-radius: 8px;
+          background: #fff;
+          border: 1px solid #e6dccf;
+          font-size: var(--fs-base);
+          font-weight: var(--w-medium);
+          line-height: 1.4;
+        }
+        .co-walletHint strong {
+          font-weight: var(--w-bold);
         }
         .co-remembered {
           margin: 0 0 10px;
