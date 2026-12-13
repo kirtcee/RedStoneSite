@@ -242,8 +242,7 @@ const BYO_SIZE_WORDS = { "10": "Small", "12": "Medium", "14": "Large", "16": "X-
 // Specialty, customized or not) already carry their own pizzaName and never
 // call this.
 export function describeByoPizzaTitle(data = {}) {
-  const isGlutenFree = data.size === "gf" || data.crust === "Gluten Free";
-  const sizeWord = isGlutenFree ? "Gluten Free" : BYO_SIZE_WORDS[String(data.size)] || "";
+  const sizeWord = pizzaSizeText(data); // 'Large 14"' or '13" Gluten Free'
   const count = toppingCountForDisplay(data);
 
   if (count > 0) {
@@ -687,11 +686,27 @@ export function describePizzaFull(data = {}) {
 //
 // Title: size in inches + dough, e.g. `14" Original Hand Tossed`
 // (Gluten Free is one fixed size: `13" Gluten Free`).
-export function describeByoPizzaHeading(data = {}) {
+// The size as customers know it: 'Large 14"' ('13" Gluten Free' for GF).
+export function pizzaSizeText(data = {}) {
   const isGlutenFree = data.size === "gf" || data.crust === "Gluten Free";
   if (isGlutenFree) return '13" Gluten Free';
-  const size = BYO_SIZE_WORDS[String(data.size)] ? `${data.size}"` : "";
-  return [size, data.crust || "Original Hand Tossed"].filter(Boolean).join(" ");
+  const word = BYO_SIZE_WORDS[String(data.size)];
+  return word ? `${word} ${data.size}"` : "";
+}
+
+// Cart / checkout title for a build-your-own pizza: 'Large 14" Thin Crust'.
+export function describeByoPizzaHeading(data = {}) {
+  const isGlutenFree = data.size === "gf" || data.crust === "Gluten Free";
+  if (isGlutenFree) return pizzaSizeText(data);
+  return [pizzaSizeText(data), data.crust || "Original Hand Tossed"].filter(Boolean).join(" ");
+}
+
+// Title for any pizza line that has a name (Signature / Specialty, or one
+// customized from them): 'Large 14" Bourbon'. null for other items.
+export function namedPizzaTitle(item = {}) {
+  const name = item.type === "pizza-byo" ? item.pizzaName : item.type === "pizza-specialty" ? item.pizzaName || item.name : null;
+  if (!name) return null;
+  return [pizzaSizeText(item), name].filter(Boolean).join(" ");
 }
 
 const AMOUNT_WORD = { None: "No", Light: "Light", Less: "Light", Normal: "", Extra: "Extra", Double: "Double" };

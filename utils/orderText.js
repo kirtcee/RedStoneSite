@@ -4,7 +4,7 @@
 // confirmation page and the confirmation email (utils/orderEmail.js), so
 // both describe items, times and addresses the same way. Safe to use in the
 // browser and on the server.
-import { describePizzaFull, describeByoPizzaTitle } from "../components/Pricing";
+import { describePizzaFull, describeByoPizzaTitle, namedPizzaTitle } from "../components/Pricing";
 import { comboNameFor } from "./comboCatalog";
 import { formatClock, STORE_TZ } from "./storeHours";
 
@@ -46,15 +46,15 @@ export function addressText(addr) {
 // { name, subtitle } for one order line
 export function getNameAndSubtitle(item) {
   if (item.type === "pizza-byo") {
-    const name = item.pizzaName || describeByoPizzaTitle(item);
+    const name = namedPizzaTitle(item) || describeByoPizzaTitle(item);
     return { name, subtitle: describePizzaFull(item) };
   }
   if (item.type === "pizza-specialty") {
     const sizeLabel =
       ({ "10": "Small", "12": "Medium", "14": "Large", "16": "X-Large" }[String(item.size)] ||
         `${item.size}"`);
-    const name = item.name || "Specialty Pizza";
-    const subtitle = `${sizeLabel}${item.crust ? `, ${item.crust}` : ""}`;
+    const name = namedPizzaTitle(item) || `${sizeLabel} ${item.name || "Specialty Pizza"}`;
+    const subtitle = item.crust || "";
     return { name, subtitle };
   }
   if (item.type === "wings") {

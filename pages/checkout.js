@@ -15,7 +15,7 @@ import Link from "next/link";
 import { useRouter } from "next/router";
 import { useCart } from "../components/CartSystem";
 import OrderTotals, { useOrderTotals } from "../components/OrderTotals";
-import { priceLineItem, formatMoney, describePizzaFull, describeByoPizzaHeading, describeByoPizzaSections } from "../components/Pricing";
+import { priceLineItem, formatMoney, describePizzaFull, describeByoPizzaHeading, describeByoPizzaSections, namedPizzaTitle } from "../components/Pricing";
 import { comboNameFor, comboItemLabel } from "../utils/comboCatalog";
 import { findDealById } from "../utils/dealCatalog";
 import { saveOrder, startCardPayment, finalizeCardPayment, friendlyOrderError } from "../utils/saveOrder";
@@ -72,6 +72,8 @@ function describeItem(item) {
 
 function itemTitle(item) {
   return (
+    // Signature / Specialty pizzas with their size: 'Large 14" Bourbon'
+    namedPizzaTitle(item || {}) ||
     item?.pizzaName ||
     // See pages/cart.js's itemTitle for why: .name doubles as the
     // priceSide() lookup key for sides ("Onion Rings (Medium)"), not the

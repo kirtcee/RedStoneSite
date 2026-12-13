@@ -6,7 +6,7 @@ import { DRINK_CATEGORIES, THUMB_MAX, drinkImage, findDrink } from "../utils/dri
 import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useCart, DealCodeEntry } from "../components/CartSystem";
-import { priceLineItem, formatMoney, describePizzaFull, describeByoPizzaHeading, describeByoPizzaSections } from "../components/Pricing";
+import { priceLineItem, formatMoney, describePizzaFull, describeByoPizzaHeading, describeByoPizzaSections, namedPizzaTitle } from "../components/Pricing";
 import { comboNameFor, comboItemLabel } from "../utils/comboCatalog";
 import { findDealById, dealDiscountLabel } from "../utils/dealCatalog";
 import OrderSettingsAside from "../components/OrderSettingsAside";
@@ -202,6 +202,8 @@ function describeItem(item) {
 
 function itemTitle(item) {
   return (
+    // Signature / Specialty pizzas with their size: 'Large 14" Bourbon'
+    namedPizzaTitle(item || {}) ||
     item?.pizzaName ||
     // Sides' .name is also the priceSide() lookup key (e.g. "Onion Rings
     // (Medium)", an internal pricing label, not what the customer picked —
