@@ -268,6 +268,7 @@ export default function CheckoutPage() {
   const [summaryOpen, setSummaryOpen] = useState(false);
   const [form, setForm] = useState(EMPTY_FORM);
   const [remembered, setRemembered] = useState(false); // details filled in from an earlier order
+  const [cardMethod, setCardMethod] = useState("card"); // the Pay Now tab picked: card, apple_pay, google_pay
   const forgetContact = () => {
     try {
       localStorage.removeItem(SAVED_CONTACT_KEY);
@@ -789,7 +790,9 @@ export default function CheckoutPage() {
                       <p className="co-sub__small">100% of your tip goes to your driver.</p>
                     </div>
                   )}
-                  {form.payment === "card" && <StripeCardPayment ref={cardRef} amountCents={grandTotal} hold={cardHold} />}
+                  {form.payment === "card" && (
+                    <StripeCardPayment ref={cardRef} amountCents={grandTotal} hold={cardHold} onMethodChange={setCardMethod} />
+                  )}
                   {errors.payment && (
                     <div id="co-pay-err" className="co-error">
                       {errors.payment}
@@ -842,6 +845,10 @@ export default function CheckoutPage() {
                 ? form.payment === "card"
                   ? "Processing Payment…"
                   : "Placing Your Order…"
+                : form.payment === "card" && cardMethod === "apple_pay"
+                ? "Pay with Apple Pay"
+                : form.payment === "card" && cardMethod === "google_pay"
+                ? "Pay with Google Pay"
                 : "Place Your Order"}
             </button>
             <p className="co-legal">

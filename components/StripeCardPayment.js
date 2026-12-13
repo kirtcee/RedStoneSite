@@ -85,7 +85,7 @@ const APPEARANCE = {
   },
 };
 
-const CardForm = forwardRef(function CardForm({ onReadyChange, hold }, ref) {
+const CardForm = forwardRef(function CardForm({ onReadyChange, hold, onMethodChange }, ref) {
   const stripe = useStripe();
   const elements = useElements();
 
@@ -134,6 +134,9 @@ const CardForm = forwardRef(function CardForm({ onReadyChange, hold }, ref) {
   return (
     <PaymentElement
       onReady={() => onReadyChange?.(true)}
+      // which tab is picked ("card", "apple_pay", "google_pay", ...), so the
+      // checkout button can say "Pay with Apple Pay"
+      onChange={(e) => onMethodChange?.(e?.value?.type || "card")}
       options={{
         layout: "tabs",
         // Name / email / phone come from "Your Information" above.
@@ -147,7 +150,7 @@ const CardForm = forwardRef(function CardForm({ onReadyChange, hold }, ref) {
 // hold: the card is only held now and charged when the store accepts the
 // order (must match how the server sets up the payment; see holdCardFor in
 // utils/orderTiming.js).
-const StripeCardPayment = forwardRef(function StripeCardPayment({ amountCents, hold = true }, ref) {
+const StripeCardPayment = forwardRef(function StripeCardPayment({ amountCents, hold = true, onMethodChange }, ref) {
   const promise = getStripePromise();
   const [ready, setReady] = useState(false);
 
@@ -185,7 +188,7 @@ const StripeCardPayment = forwardRef(function StripeCardPayment({ amountCents, h
           fonts,
         }}
       >
-        <CardForm ref={ref} onReadyChange={setReady} hold={hold} />
+        <CardForm ref={ref} onReadyChange={setReady} hold={hold} onMethodChange={onMethodChange} />
       </Elements>
       <p className="co-card__secure">
         Payments are processed securely by Stripe. Your card details never touch our servers.
