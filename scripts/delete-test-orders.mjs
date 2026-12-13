@@ -7,12 +7,16 @@
 //
 //   node --env-file=.env.local scripts/delete-test-orders.mjs          (only lists)
 //   node --env-file=.env.local scripts/delete-test-orders.mjs --yes    (deletes)
+// or, with a key file from Firebase (Project settings > Service accounts >
+// Generate new private key) instead of .env.local:
+//   node scripts/delete-test-orders.mjs --key ~/Downloads/key.json [--yes]
 //
 // By default everything placed before right now counts as a test. To keep
 // orders after a certain moment, add e.g. --before 2026-12-13T15:00
 // (Toronto time). Money is not touched: refunds and payments stay in Stripe.
 import { cert, initializeApp } from "firebase-admin/app";
 import { getFirestore, Timestamp } from "firebase-admin/firestore";
+import { readFileSync } from "node:fs";
 
 const args = process.argv.slice(2);
 const doDelete = args.includes("--yes");
@@ -27,15 +31,32 @@ if (args.includes("--before")) {
   }
 }
 
-const clean = (v) => (v == null ? v : String(v).replace(/^[\s"'\\]+|[\s"',\\]+$/g, ""));
-const projectId = clean(process.env.FIREBASE_ADMIN_PROJECT_ID);
-const clientEmail = clean(process.env.FIREBASE_ADMIN_CLIENT_EMAIL);
-const privateKey = clean(process.env.FIREBASE_ADMIN_PRIVATE_KEY)?.replace(/\\n/g, "\n");
-if (!projectId || !clientEmail || !privateKey) {
-  console.error("The Firebase Admin keys aren't in .env.local (FIREBASE_ADMIN_PROJECT_ID, _CLIENT_EMAIL, _PRIVATE_KEY).");
-  process.exit(1);
+// The keys: either a key file downloaded from Firebase (--key path/to/file.json)
+// or the three FIREBASE_ADMIN_ values in .env.local.
+const keyFile = args.includes("--key") ? args[args.indexOf("--key") + 1] : null;
+let credential;
+if (keyFile) {
+  try {
+    credential = cert(JSON.parse(readFileSync(keyFile, "utf8")));
+  } catch (e) {
+    console.error(`Couldn't read the key file "${keyFile}": ${e.message}`);
+    process.exit(1);
+  }
+} else {
+  const clean = (v) => (v == null ? v : String(v).replace(/^[\s"'\\]+|[\s"',\\]+$/g, ""));
+  const projectId = clean(process.env.FIREBASE_ADMIN_PROJECT_ID);
+  const clientEmail = clean(process.env.FIREBASE_ADMIN_CLIENT_EMAIL);
+  const privateKey = clean(process.env.FIREBASE_ADMIN_PRIVATE_KEY)?.replace(/\\n/g, "\n");
+  if (!projectId || !clientEmail || !privateKey) {
+    console.error(
+      "The Firebase Admin keys aren't in .env.local. Download a key file instead (Firebase Console >\n" +
+        "Project settings > Service accounts > Generate new private key) and add: --key path/to/file.json"
+    );
+    process.exit(1);
+  }
+  credential = cert({ projectId, clientEmail, privateKey });
 }
-initializeApp({ credential: cert({ projectId, clientEmail, privateKey }) });
+initializeApp({ credential });
 const db = getFirestore();
 
 const when = (ts) =>
