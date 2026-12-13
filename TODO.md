@@ -146,19 +146,19 @@ Domains → DNS, find the email records (MX / TXT) — **never touch those**.
        `https://redstonepizza.net/api/stripeWebhook` (events
        `payment_intent.succeeded` AND `payment_intent.amount_capturable_updated`, no `#`), put its `whsec_` secret in
        `STRIPE_WEBHOOK_SECRET` (Production), redeploy.
-5. [ ] **Stripe Apple Pay**: Settings → Payment method domains → add
+5. [x] **Stripe Apple Pay**: Settings → Payment method domains → add
        redstonepizza.net.
-6. [ ] **Domain everywhere else**: Google Maps browser key website list
+6. [x] **Domain everywhere else**: Google Maps browser key website list
        (`https://redstonepizza.net/*`, `https://www.redstonepizza.net/*`);
        Firebase → Authentication → Settings → Authorized domains.
-7. [ ] **Kitchen app and printer address**: in the kitchen app ☰ > Settings
+7. [x] **Kitchen app and printer address**: in the kitchen app ☰ > Settings
        > Kitchen address > Change to https://redstonepizza.net/kitchen, log
        in (tick "Remember on this tablet"). Then kitchen Settings > Printer
        setup > Copy the address, paste it on the Pi bridge page
        (redstone-bridge.local) under Website tickets, Save, and Test Print.
-8. [ ] **Real order with your own card**, check it reaches the kitchen,
+8. [x] **Real order with your own card**, check it reaches the kitchen,
        printer and email, then cancel/refund it from the kitchen screen.
-9. [ ] **Delete test orders** from before launch (Claude can help).
+9. [x] **Delete test orders** from before launch (Claude can help).
 10. [ ] **UptimeRobot**: monitor https://redstonepizza.net every 5 minutes.
 11. [ ] **PostHog**: Settings → filter out internal/test users with hosts
         containing `vercel.app`.
