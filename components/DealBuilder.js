@@ -1,32 +1,41 @@
 // components/DealBuilder.js
 //
 // Coupon/deal wizard popup. Two shapes, driven by utils/dealCatalog.js:
-//   - "bundle" deals (fixed named slots, e.g. 2 pizzas + wings) render like
-//     ComboBuilder's existing Items list — every slot visible with its own
-//     Customize button.
-//   - "list" deals (one or more eligible item types, a running quantity with
-//     no fixed slot count) render as a dynamic list the customer keeps
-//     adding to — an accordion of eligible categories (skipped entirely when
-//     there's only one, e.g. a single-pizza deal) plus an "Items added to
-//     this coupon" recap with Edit/Replace per unit.
+//   - "bundle" deals (fixed named slots, e.g. 2 pizzas + wings): every spot
+//     shows from the start, empty ones dashed, filled ones as item cards.
+//   - "list" deals (one or more eligible item types, a running quantity):
+//     numbered item cards with Edit / Remove (Undo for a few seconds), empty
+//     spots up to the minimum, and the "Choose an item" list underneath
+//     (skipped when there's only one kind, e.g. a single-pizza deal).
+// The look comes from components/DealCards.js (shared with ComboBuilder).
 //
 // Per-item customization reuses the existing PizzaBuilder/WingsBuilder/
 // SideBuilder popups with addToCartDirect={false}, the same nested-overlay
-// pattern ComboBuilder already uses — this file only owns the coupon-level
-// wizard shell around them.
+// pattern ComboBuilder already uses.
 //
-// "Done with This Coupon" adds each item to the cart as its OWN line, tagged
+// "Add Deal to Cart" adds each item to the cart as its OWN line, tagged
 // with the coupon (see applyDealItems in CartSystem.js); the coupon price is
-// worked out on the cart by priceCart() in Pricing.js. Opened with a coupon
-// that's already in the cart (openDealRef), it adds more items to that one.
-import React, { useState, useMemo, useEffect } from "react";
+// worked out on the cart by priceCart() in Pricing.js (the button's price is
+// a preview from the same function). Opened with a coupon that's already in
+// the cart (openDealRef), it adds more items to that one.
+import React, { useState, useMemo, useEffect, useRef } from "react";
 import PizzaBuilder from "./PizzaBuilder";
 import WingsBuilder from "./WingsBuilder";
 import SideBuilder from "./SideBuilder";
-import { formatMoney, describePizzaFull, sharedToppings } from "./Pricing";
+import { formatMoney, describePizzaFull, sharedToppings, priceCart, pizzaSizeText } from "./Pricing";
 import { useCart } from "./CartSystem";
 import DebugPizzaOverlay from "./modals/DebugPizzaOverlay";
-import { findDealById, dealSlotConfig } from "../utils/dealCatalog";
+import { findDealById, dealSlotConfig, dealUnitToCartItem } from "../utils/dealCatalog";
+import {
+  DealHeader,
+  DealStatus,
+  DealSectionTitle,
+  DealItemCard,
+  DealEmptyCard,
+  DealUndoToast,
+  DealCta,
+  dealCardText,
+} from "./DealCards";
 
 // A bundle deal's pizzas share their toppings (two 1-topping pizzas = 2 to
 // split any way). For the pizza builder's note: the combined total, and how
@@ -41,59 +50,9 @@ function bundleToppingPool(deal, slotKey, buildFor) {
 }
 
 const RED = "#E91E28"; // kept only for the destructive "Discard coupon" button
-const MAROON = "#8b1a1a";
 const BORDER = "var(--menu-box-border)";
 const BG = "var(--menu-box-bg)";
 const BROWN = "var(--text-brown)";
-const EDGE_BLEED = 8; // partially cancels DebugPizzaOverlay's fixed 16px side padding, leaving a smaller gap
-
-const sectionBar = {
-  background: "#000",
-  color: "#fff",
-  padding: "0.55rem 0.8rem",
-  fontWeight: 900,
-  textTransform: "uppercase",
-  fontFamily: "var(--font-heading, Oswald, sans-serif)",
-};
-
-const ctaSmall = {
-  backgroundColor: MAROON,
-  color: "white",
-  border: "none",
-  padding: "0.5rem 1rem",
-  cursor: "pointer",
-  fontWeight: 900,
-  textTransform: "uppercase",
-  letterSpacing: ".3px",
-  fontFamily: "var(--font-heading, Oswald, sans-serif)",
-};
-
-const linkBtn = {
-  background: "none",
-  border: "none",
-  padding: 0,
-  color: BROWN,
-  fontWeight: 700,
-  cursor: "pointer",
-  fontSize: "var(--fs-min)",
-};
-
-function ctaPill(enabled) {
-  return {
-    display: "inline-block",
-    padding: "0.9rem 2.5rem",
-    borderRadius: 999,
-    backgroundColor: enabled ? MAROON : "#ccc",
-    color: "#fff",
-    fontWeight: 900,
-    fontSize: "var(--fs-min)",
-    border: "none",
-    cursor: enabled ? "pointer" : "not-allowed",
-    textTransform: "uppercase",
-    fontFamily: "var(--font-heading, Oswald, sans-serif)",
-    textAlign: "center",
-  };
-}
 
 const removeCouponLink = {
   display: "block",
@@ -109,62 +68,6 @@ const removeCouponLink = {
   cursor: "pointer",
   fontSize: "var(--fs-min)",
 };
-
-function ordinal(n) {
-  const suffixes = ["th", "st", "nd", "rd"];
-  const v = n % 100;
-  return `${n}${suffixes[(v - 20) % 10] || suffixes[v] || suffixes[0]}`;
-}
-
-// Numbered circle matching the reference wizard: bigger, green once done,
-// black with a thin surrounding ring while current, grey while pending —
-// always shows its own step number (never a checkmark), except the
-// dedicated final "review" circle a bundle deal ends on.
-function StepCircle({ state, label, isCheck = false }) {
-  const bg = state === "done" ? "#2e7d32" : state === "current" ? "#000" : "#ccc";
-  const color = state === "pending" ? "#777" : "#fff";
-  const circle = (
-    <div
-      style={{
-        width: 40,
-        height: 40,
-        borderRadius: "50%",
-        background: bg,
-        color,
-        fontWeight: 800,
-        fontSize: "var(--fs-min)",
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-      }}
-    >
-      {isCheck ? "✓" : label}
-    </div>
-  );
-  if (state !== "current") return <div style={{ flex: "0 0 auto" }}>{circle}</div>;
-  return (
-    <div
-      style={{
-        width: 48,
-        height: 48,
-        borderRadius: "50%",
-        border: "2px solid #000",
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        flex: "0 0 auto",
-      }}
-    >
-      {circle}
-    </div>
-  );
-}
-
-// Connector bar between two step circles — green once the step before it is
-// done, light gray otherwise.
-function StepConnector({ done }) {
-  return <div style={{ width: 28, height: 2, background: done ? "#2e7d32" : "#ccc", flex: "0 0 auto" }} />;
-}
 
 // Picture for a deal item: the same photos the menu and cart use.
 const SIDE_IMAGES = {
@@ -209,7 +112,7 @@ function ItemThumb({ src, size = 44 }) {
 }
 
 export default function DealBuilder({ onClose: onCloseProp }) {
-  const { applyDealItems, openDealId, openDealRef, closeDealBuilder, items: cartItems, pricing } = useCart();
+  const { applyDealItems, openDealId, openDealRef, closeDealBuilder, items: cartItems, pricing, service } = useCart();
   const onClose = onCloseProp || closeDealBuilder;
   const deal = openDealId ? findDealById(openDealId) : null;
   const isBundle = deal?.mode === "bundle";
@@ -229,6 +132,22 @@ export default function DealBuilder({ onClose: onCloseProp }) {
   const [customizing, setCustomizing] = useState(null); // { key, itemType, slotKey, unitIndex }
   const [isDirty, setIsDirty] = useState(false);
   const [pendingClose, setPendingClose] = useState(null);
+  const [flashKey, setFlashKey] = useState(null); // the card that just got added/edited
+  const [undo, setUndo] = useState(null); // { index, unit, text } after a Remove
+  const flashTimer = useRef(null);
+  const undoTimer = useRef(null);
+  const choicesRef = useRef(null);
+
+  useEffect(() => () => {
+    clearTimeout(flashTimer.current);
+    clearTimeout(undoTimer.current);
+  }, []);
+
+  const flash = (key) => {
+    clearTimeout(flashTimer.current);
+    setFlashKey(key);
+    flashTimer.current = setTimeout(() => setFlashKey(null), 2200);
+  };
 
   useEffect(() => {
     if (!deal) return;
@@ -240,6 +159,8 @@ export default function DealBuilder({ onClose: onCloseProp }) {
   }, [deal?.id, openDealRef]);
 
   const resetAll = () => {
+    setFlashKey(null);
+    setUndo(null);
     setBundleItems({});
     setBuilds([]);
     setOpenCategoryKey(null);
@@ -277,6 +198,7 @@ export default function DealBuilder({ onClose: onCloseProp }) {
     setBundleItems((prev) => ({ ...prev, [key]: payload }));
     setCustomizing(null);
     setIsDirty(true);
+    flash(key);
   };
 
   // ---- List mode ----
@@ -287,7 +209,6 @@ export default function DealBuilder({ onClose: onCloseProp }) {
   const unitCount = existingUnits + builds.length; // items in this coupon so far
   const listIsComplete = !isBundle && builds.length > 0 && unitCount >= minQty;
   const listAtMax = !isBundle && maxQty != null && unitCount >= maxQty;
-  const nextUnitRequired = !isBundle && unitCount < minQty;
 
   const startNewUnit = (eligibleItem) => {
     setCustomizing({ key: eligibleItem.key, itemType: eligibleItem.itemType, slotKey: null, unitIndex: null });
@@ -306,6 +227,7 @@ export default function DealBuilder({ onClose: onCloseProp }) {
 
   const commitUnit = (eligibleItemKey, itemType, payload) => {
     const unit = { ...payload, itemKey: eligibleItemKey, itemType };
+    flash(customizing?.unitIndex != null ? customizing.unitIndex : builds.length);
     setBuilds((prev) => {
       if (customizing?.unitIndex != null) {
         const next = prev.slice();
@@ -327,8 +249,37 @@ export default function DealBuilder({ onClose: onCloseProp }) {
       qtyFixed,
       summary: qtyFixed > 1 ? `${qtyFixed} ${variant.sideName}s` : variant.sideName,
     };
+    flash(builds.length);
     setBuilds((prev) => [...prev, unit]);
     setIsDirty(true);
+  };
+
+  // Remove, with a few seconds to take it back.
+  const removeWithUndo = (index, title) => {
+    const unit = builds[index];
+    if (!unit) return;
+    removeUnit(index);
+    setFlashKey(null);
+    clearTimeout(undoTimer.current);
+    setUndo({ index, unit, text: `Removed ${title}.` });
+    undoTimer.current = setTimeout(() => setUndo(null), 5000);
+  };
+
+  const undoRemove = () => {
+    if (!undo) return;
+    clearTimeout(undoTimer.current);
+    const { index, unit } = undo;
+    setBuilds((prev) => {
+      const next = prev.slice();
+      next.splice(Math.min(index, next.length), 0, unit);
+      return next;
+    });
+    setUndo(null);
+    flash(Math.min(index, builds.length));
+  };
+
+  const scrollToChoices = () => {
+    choicesRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
 
   const addToCart = () => {
@@ -363,9 +314,62 @@ export default function DealBuilder({ onClose: onCloseProp }) {
     else commitUnit(customizing.key, customizing.itemType, payload);
   };
 
+  // What this deal adds to the order, worked out the same way the cart does
+  // (deal price plus any paid extras like extra toppings or dips).
+  const previewCents = useMemo(() => {
+    if (!deal) return null;
+    const ref = openDealRef || "__preview";
+    const added = isBundle
+      ? Object.entries(bundleItems).map(([slot, unit]) => ({ slot, unit }))
+      : builds.map((unit) => ({ slot: unit.itemKey, unit }));
+    if (!added.length) return null;
+    const newItems = added.map(({ slot, unit }, i) => ({ ...dealUnitToCartItem(deal, slot, unit, ref), id: `__preview${i}` }));
+    const res = priceCart([...existingLines, ...newItems], [{ id: ref, dealId: deal.id }], deal.serviceRestriction || service);
+    const newTotal = newItems.reduce((n, it) => n + (res.lines[it.id]?.finalCents || 0), 0);
+    const existingDelta = existingLines.reduce(
+      (n, it) => n + (res.lines[it.id]?.finalCents || 0) - (pricing?.lines?.[it.id]?.finalCents ?? res.lines[it.id]?.finalCents ?? 0),
+      0
+    );
+    return newTotal + existingDelta;
+  }, [deal, openDealRef, isBundle, bundleItems, builds, existingLines, service, pricing]);
+
   if (!deal) return null;
 
-  const bleed = { marginLeft: -EDGE_BLEED, marginRight: -EDGE_BLEED };
+  // ---- Words for the screen ----
+  const bundleSlots = isBundle ? deal.items || [] : [];
+  const bundleDone = bundleSlots.filter(bundleSlotComplete).length;
+  const slotTitle = (key) => deal.build?.[key]?.label || key;
+  const slotHint = (config = {}) => {
+    if (config.itemType === "pizza-byo") {
+      const size = pizzaSizeText({ size: config.size });
+      const t = Number(config.includedToppings) || 0;
+      return `${size} pizza${t ? `, ${t} topping${t === 1 ? "" : "s"}` : ""}`.trim();
+    }
+    if (config.itemType === "wings") return `${config.count} wings, any flavour`;
+    return "";
+  };
+  // "Build Your Own Medium Pizza" -> "Pizza" for buttons and empty spots
+  const shortLabel = (it = {}) => (it.itemType === "pizza-byo" ? "Pizza" : it.label || "Item");
+  const itemWord = singleEligible ? shortLabel(singleEligible).toLowerCase() : "item";
+  const itemWords = itemWord.endsWith("s") ? itemWord : `${itemWord}s`;
+  const needMore = isBundle ? 0 : Math.max(0, minQty - unitCount);
+  const headerName = deal.name;
+  const headerRule = isBundle
+    ? `${formatMoney(deal.price)}. ${deal.subtitle || ""}`.trim()
+    : `${formatMoney(deal.price)} each. ${minQty > 1 ? `${minQty} minimum` : "Add as many as you like"}${
+        maxQty ? `, ${maxQty} maximum` : ""
+      }.`;
+  const priceTag = previewCents != null ? ` (${formatMoney(previewCents)})` : "";
+  const ctaLabel = isBundle
+    ? bundleIsComplete
+      ? `Add Deal to Cart${priceTag}`
+      : `${bundleSlots.length - bundleDone} more to go`
+    : listIsComplete
+    ? `${openDealRef ? "Add to Deal" : "Add Deal to Cart"}${priceTag}`
+    : unitCount === 0
+    ? `Add ${minQty} ${minQty === 1 ? itemWord : itemWords}`
+    : `Add ${needMore} more ${needMore === 1 ? itemWord : itemWords}`;
+
 
   return (
     <>
@@ -375,237 +379,194 @@ export default function DealBuilder({ onClose: onCloseProp }) {
         mode="portal"
         blockRogue
         freezeChild={false}
-        title="Add Items to This Coupon"
+        title="Your Deal"
         noTopbarBorder
       >
-        <div style={{ padding: "0 0 1.25rem 0" }}>
-          {/* ===== Info box ===== */}
-          <div style={{ ...bleed, border: `1.5px solid ${BORDER}`, borderRadius: ".1875rem", background: BG, padding: "0.9rem 1rem", marginBottom: "1rem" }}>
-            <div style={{ fontWeight: 700, color: BROWN }}>
-              {deal.description || deal.subtitle} - {formatMoney(deal.price)}
-            </div>
+        <div style={{ padding: "0 0 0.5rem 0" }}>
+          <DealHeader name={headerName} rule={headerRule} />
 
-            {openDealRef && existingUnits > 0 && (
-              <div style={{ marginTop: 8, fontSize: "var(--fs-min)", color: BROWN }}>
-                Already in your cart with this coupon: {existingUnits} item{existingUnits === 1 ? "" : "s"}.
-              </div>
-            )}
-
-            {!isBundle && builds.length > 0 && (
-              <div style={{ marginTop: 12, paddingTop: 10, borderTop: `1px solid ${BORDER}` }}>
-                <div style={{ fontWeight: 800, marginBottom: 6, color: "#000" }}>Items added to this coupon</div>
-                {builds.map((u, i) => (
-                  <div key={i} style={{ padding: "4px 0", fontSize: "var(--fs-min)", whiteSpace: "pre-line" }}>
-                    (1) {u.summary || "Item"} (
-                    {u.itemType !== "garlic-bread-choice" && (
-                      <>
-                        <button type="button" onClick={() => startEditUnit(i)} style={linkBtn}>
-                          Edit
-                        </button>
-                        {" | "}
-                      </>
-                    )}
-                    <button type="button" onClick={() => removeUnit(i)} style={linkBtn}>
-                      Replace
-                    </button>
-                    )
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-
-          {/* ===== Step indicator ===== */}
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 0, margin: "0 0 0.5rem", flexWrap: "wrap" }}>
-            {isBundle
-              ? (deal.items || []).map((key, idx) => (
-                  <React.Fragment key={key}>
-                    {idx > 0 && <StepConnector done={bundleSlotComplete(deal.items[idx - 1])} />}
-                    <StepCircle state={bundleSlotComplete(key) ? "done" : key === currentBundleKey ? "current" : "pending"} label={idx + 1} />
-                  </React.Fragment>
-                ))
-              : Array.from({ length: unitCount }).map((_, idx) => (
-                  <React.Fragment key={idx}>
-                    {idx > 0 && <StepConnector done />}
-                    <StepCircle state="done" label={idx + 1} />
-                  </React.Fragment>
-                ))}
-            {!isBundle && !listAtMax && (
-              <>
-                {unitCount > 0 && <StepConnector done={false} />}
-                <StepCircle state={nextUnitRequired ? "current" : "pending"} label={unitCount + 1} />
-              </>
-            )}
-            {isBundle && (
-              <>
-                <StepConnector done={bundleIsComplete} />
-                <StepCircle state={bundleIsComplete ? "done" : "pending"} isCheck />
-              </>
-            )}
-          </div>
-
-          {/* ===== Current-step label + down triangle ===== */}
-          {!isBundle && !listAtMax && (
-            <div style={{ textAlign: "center", marginBottom: "1.25rem" }}>
-              <div style={{ fontWeight: 900, textTransform: "uppercase", fontSize: "var(--fs-min)", color: "#000" }}>
-                {ordinal(unitCount + 1)} Item
-              </div>
-              <div style={{ fontSize: "var(--fs-min)", color: "#000", marginTop: 2 }}>▼</div>
-            </div>
-          )}
-          {isBundle && currentBundleKey && (
-            <div style={{ textAlign: "center", marginBottom: "1.25rem" }}>
-              <div style={{ fontWeight: 900, textTransform: "uppercase", fontSize: "var(--fs-min)", color: "#000" }}>
-                {deal.build[currentBundleKey].label || currentBundleKey}
-              </div>
-              <div style={{ fontSize: "var(--fs-min)", color: "#000", marginTop: 2 }}>▼</div>
-            </div>
+          {isBundle ? (
+            <DealStatus ready={bundleIsComplete} step={bundleDone + 1}>
+              {bundleIsComplete ? (
+                <>
+                  Deal ready{previewCents != null ? <>: <b>{formatMoney(previewCents)}.</b></> : "."} Add it to your cart.
+                </>
+              ) : (
+                <>
+                  {bundleDone} of {bundleSlots.length} done. <b>Next: {slotTitle(currentBundleKey)}.</b>
+                </>
+              )}
+            </DealStatus>
+          ) : (
+            <DealStatus ready={listIsComplete} step={Math.min(unitCount + 1, Math.max(minQty, 1))}>
+              {listIsComplete ? (
+                <>
+                  Deal ready: <b>{unitCount} {unitCount === 1 ? itemWord : itemWords}
+                  {previewCents != null && !openDealRef ? ` for ${formatMoney(previewCents)}` : ""}.</b>{" "}
+                  {listAtMax ? "Add it to your cart." : "Add more, or add it to your cart."}
+                </>
+              ) : unitCount === 0 ? (
+                <>
+                  Pick {minQty > 1 ? `at least ${minQty} ${itemWords}` : `your ${itemWord}`}
+                  {singleEligible ? "." : " from the list below."}
+                </>
+              ) : (
+                <>
+                  {unitCount} {unitCount === 1 ? itemWord : itemWords} added. <b>Add {needMore} more</b> to get the deal price.
+                </>
+              )}
+            </DealStatus>
           )}
 
-          {/* ===== Bundle mode: fixed slots ===== */}
-          {isBundle && (
-            <div style={{ border: `1px solid ${BORDER}`, borderRadius: ".1875rem", overflow: "hidden", background: BG, marginBottom: "1rem" }}>
-              <div style={sectionBar}>Items</div>
-              <div style={{ padding: "1rem", background: BG }}>
-                {(deal.items || []).map((key, idx) => {
-                  const config = deal.build[key];
-                  const done = bundleSlotComplete(key);
-                  const inCart = !bundleItems[key] && existingSlots.has(key);
-                  const isLast = idx === deal.items.length - 1;
-                  return (
-                    <div
-                      key={key}
-                      style={{
-                        paddingBottom: isLast ? 0 : "0.85rem",
-                        marginBottom: isLast ? 0 : "0.85rem",
-                        borderBottom: isLast ? "none" : `1px solid ${BORDER}`,
-                      }}
-                    >
-                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
-                        <div style={{ display: "flex", alignItems: "center", gap: 12, minWidth: 0 }}>
-                          <ItemThumb src={itemImage(config)} />
-                          <strong>{config.label || key}</strong>
-                        </div>
-                        {!inCart && (
-                          <button type="button" onClick={() => startSlot(key)} style={ctaSmall}>
-                            {done ? "Edit" : "Customize"}
-                          </button>
-                        )}
-                      </div>
-                      <div style={{ marginTop: 6, marginLeft: 56, fontSize: "var(--fs-min)", color: BROWN, whiteSpace: "pre-line" }}>
-                        {inCart
-                          ? "Already in your cart"
-                          : done
-                          ? bundleItems[key].summary || "Customized"
-                          : "Not customized yet"}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          )}
+          <DealSectionTitle>In your deal</DealSectionTitle>
 
-          {/* ===== List mode: eligible items ===== */}
+          {/* ===== Fixed deals: every spot from the start ===== */}
+          {isBundle &&
+            bundleSlots.map((key, idx) => {
+              const config = deal.build[key];
+              const unit = bundleItems[key];
+              const inCart = !unit && existingSlots.has(key);
+              if (unit) {
+                const t = dealCardText(unit, config.label || key);
+                return (
+                  <DealItemCard
+                    key={key}
+                    n={idx + 1}
+                    img={itemImage(config)}
+                    title={config.itemType === "pizza-byo" ? `${config.label || key}: ${t.title.replace(/ Pizza$/, "")}` : t.title}
+                    details={t.details}
+                    flash={flashKey === key}
+                    onEdit={() => startSlot(key)}
+                  />
+                );
+              }
+              if (inCart) {
+                return <DealItemCard key={key} n={idx + 1} img={itemImage(config)} title={slotTitle(key)} details="Already in your cart" />;
+              }
+              return (
+                <DealEmptyCard
+                  key={key}
+                  n={idx + 1}
+                  title={slotTitle(key)}
+                  hint={slotHint(config)}
+                  next={key === currentBundleKey}
+                  onClick={() => startSlot(key)}
+                />
+              );
+            })}
+
+          {/* ===== Pick-from-a-list deals ===== */}
           {!isBundle && (
             <>
-              <div
-                style={{
-                  textAlign: "center",
-                  fontWeight: 900,
-                  textTransform: "uppercase",
-                  color: "#000",
-                  fontSize: "var(--fs-min)",
-                  fontFamily: "var(--font-heading, Oswald, sans-serif)",
-                  marginBottom: "1rem",
-                }}
-              >
-                Items Available for This Coupon
-              </div>
+              {builds.map((u, i) => {
+                const config = eligibleItems.find((e) => e.key === u.itemKey) || {};
+                const t = dealCardText(u, shortLabel(config));
+                return (
+                  <DealItemCard
+                    key={i}
+                    n={existingUnits + i + 1}
+                    img={itemImage(config)}
+                    title={t.title}
+                    details={t.details}
+                    flash={flashKey === i}
+                    onEdit={u.itemType !== "garlic-bread-choice" ? () => startEditUnit(i) : undefined}
+                    onRemove={() => removeWithUndo(i, t.title)}
+                  />
+                );
+              })}
+              {Array.from({ length: needMore }).map((_, j) => {
+                const n = unitCount + j + 1;
+                return (
+                  <DealEmptyCard
+                    key={`empty${j}`}
+                    n={n}
+                    title={singleEligible ? `${shortLabel(singleEligible)} ${n}` : `Item ${n}`}
+                    hint={singleEligible ? slotHint(singleEligible) : "Pick one from the list below"}
+                    next={j === 0}
+                    onClick={singleEligible ? () => startNewUnit(singleEligible) : j === 0 ? scrollToChoices : undefined}
+                  />
+                );
+              })}
+              {needMore === 0 && !listAtMax && (
+                <button
+                  type="button"
+                  className="dk-addmore"
+                  onClick={singleEligible ? () => startNewUnit(singleEligible) : scrollToChoices}
+                >
+                  + Add another {singleEligible ? shortLabel(singleEligible).toLowerCase() : "item"} ({formatMoney(deal.price)})
+                </button>
+              )}
 
-              <div style={{ ...bleed, display: "flex", flexDirection: "column", gap: "0.6rem", marginBottom: "1rem" }}>
-                {eligibleItems.map((it) => {
-                  const expanded = !!singleEligible || openCategoryKey === it.key;
-                  return (
-                    <div key={it.key}>
-                      <button
-                        type="button"
-                        onClick={() => !singleEligible && setOpenCategoryKey((k) => (k === it.key ? null : it.key))}
-                        style={{
-                          position: "relative",
-                          width: "100%",
-                          padding: "0.9rem 2.5rem",
-                          background: "#000",
-                          color: "#fff",
-                          border: `1.5px solid ${BORDER}`,
-                          fontWeight: 900,
-                          textTransform: "uppercase",
-                          fontFamily: "var(--font-heading, Oswald, sans-serif)",
-                          cursor: singleEligible ? "default" : "pointer",
-                          textAlign: "center",
-                        }}
-                      >
-                        <span>{it.categoryLabel || it.label}</span>
-                        {!singleEligible && (
-                          <span
+              {/* the menu of things this deal allows (not needed when there's only one) */}
+              {!singleEligible && !listAtMax && (
+                <div ref={choicesRef}>
+                  <DealSectionTitle>Choose an item</DealSectionTitle>
+                  <div style={{ display: "flex", flexDirection: "column", gap: "0.6rem", marginBottom: "0.5rem" }}>
+                    {eligibleItems.map((it) => {
+                      const expanded = openCategoryKey === it.key;
+                      return (
+                        <div key={it.key}>
+                          <button
+                            type="button"
+                            onClick={() => setOpenCategoryKey((k) => (k === it.key ? null : it.key))}
+                            aria-expanded={expanded}
                             style={{
-                              position: "absolute",
-                              right: 16,
-                              top: "50%",
-                              transform: "translateY(-50%)",
-                              fontSize: "1.1em",
+                              position: "relative",
+                              width: "100%",
+                              padding: "0.9rem 2.5rem",
+                              background: "#000",
                               color: "#fff",
+                              border: `1.5px solid ${BORDER}`,
+                              fontWeight: 900,
+                              textTransform: "uppercase",
+                              fontFamily: "var(--font-display)",
+                              cursor: "pointer",
+                              textAlign: "center",
                             }}
                           >
-                            ▶
-                          </span>
-                        )}
-                      </button>
-
-                      {expanded && (
-                        <div style={{ padding: "1rem", background: BG, border: `1.5px solid ${BORDER}`, borderTop: "none", display: "flex", alignItems: "center", gap: 14, flexWrap: "wrap" }}>
-                          <ItemThumb src={itemImage(it)} size={56} />
-                          {it.itemType === "garlic-bread-choice" ? (
-                            <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-                              {it.variants.map((v) => (
-                                <button
-                                  key={v.sideName}
-                                  type="button"
-                                  onClick={() => !listAtMax && addGarlicBreadUnit(it, v)}
-                                  disabled={listAtMax}
-                                  style={ctaSmall}
-                                >
-                                  + {v.label}
+                            <span>{it.categoryLabel || it.label}</span>
+                            <span style={{ position: "absolute", right: 16, top: "50%", transform: "translateY(-50%)" }}>
+                              {expanded ? "▼" : "▶"}
+                            </span>
+                          </button>
+                          {expanded && (
+                            <div style={{ padding: "1rem", background: BG, border: `1.5px solid ${BORDER}`, borderTop: "none", display: "flex", alignItems: "center", gap: 14, flexWrap: "wrap" }}>
+                              <ItemThumb src={itemImage(it)} size={56} />
+                              {it.itemType === "garlic-bread-choice" ? (
+                                <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+                                  {it.variants.map((v) => (
+                                    <button key={v.sideName} type="button" className="dk-btn dk-btn--edit" onClick={() => addGarlicBreadUnit(it, v)}>
+                                      + {v.label}
+                                    </button>
+                                  ))}
+                                </div>
+                              ) : (
+                                <button type="button" className="dk-btn dk-btn--edit" onClick={() => startNewUnit(it)}>
+                                  + Add {shortLabel(it)}
                                 </button>
-                              ))}
+                              )}
                             </div>
-                          ) : (
-                            <button
-                              type="button"
-                              onClick={() => startNewUnit(it)}
-                              disabled={listAtMax}
-                              style={ctaSmall}
-                            >
-                              + Add {it.label}
-                            </button>
                           )}
                         </div>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
             </>
           )}
 
-          <div style={{ textAlign: "center" }}>
-            <button onClick={addToCart} disabled={isBundle ? !bundleIsComplete : !listIsComplete} style={ctaPill(isBundle ? bundleIsComplete : listIsComplete)}>
-              Done with This Coupon
-            </button>
-            <button type="button" onClick={handleCloseWizard} style={removeCouponLink}>
-              {openDealRef ? "Cancel" : "Remove Coupon"}
-            </button>
-          </div>
+          <DealUndoToast text={undo?.text} onUndo={undoRemove} />
+
+          <DealCta
+            enabled={isBundle ? bundleIsComplete : listIsComplete}
+            onClick={addToCart}
+            label={ctaLabel}
+            sub={!isBundle && listIsComplete && !listAtMax ? "You can still add more items" : null}
+          />
+          <button type="button" onClick={handleCloseWizard} style={removeCouponLink}>
+            {openDealRef ? "Cancel" : "Remove Coupon"}
+          </button>
         </div>
       </DebugPizzaOverlay>
 

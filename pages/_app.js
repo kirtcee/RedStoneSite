@@ -11,6 +11,7 @@ import { useRouter } from "next/router";
 import "../styles/globals.css";
 import "../styles/feast.css";
 import "../styles/kitchenGlass.css"; // the kitchen screen's Glass look (only applies inside .kitchen--glass)
+import "../styles/dealCards.css"; // deal and combo builders (components/DealCards.js)
 import Header from "../components/Header";
 import { CartProvider } from "../components/CartSystem";
 import CartEditOverlay from "../components/CartEditOverlay";

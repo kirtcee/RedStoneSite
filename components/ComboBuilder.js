@@ -1,16 +1,24 @@
 // components/ComboBuilder.js
 import ItemNote from "./ItemNote";
 import { cleanNote } from "../utils/orderRules";
-import React, { useState, useMemo, useEffect } from "react";
+import React, { useState, useMemo, useEffect, useRef } from "react";
 import PizzaBuilder from "./PizzaBuilder";
 import WingsBuilder from "./WingsBuilder";
 import SideBuilder from "./SideBuilder";
 import PopsPicker from "./PopsPicker";
 import TwoLiterPicker from "./TwoLiterPicker";
-import { priceLineItem, formatMoney, describePizzaFull, sharedToppings } from "./Pricing";
+import { priceLineItem, formatMoney, describePizzaFull, sharedToppings, pizzaSizeText } from "./Pricing";
 import { useCart } from "./CartSystem";
 import DebugPizzaOverlay from "./modals/DebugPizzaOverlay";
-import ItemCheck from "./ItemCheck";
+import {
+  DealHeader,
+  DealStatus,
+  DealSectionTitle,
+  DealItemCard,
+  DealEmptyCard,
+  DealCta,
+  dealCardText,
+} from "./DealCards";
 import {
   comboSections,
   comboThumbFor,
@@ -30,6 +38,20 @@ import {
 // Slots a combo just includes (nothing to pick), e.g. Garlic Bread.
 const fixedSlots = (combo) => combo?.fixed || [];
 const FIXED_SUMMARY = { bread: "Garlic Bread" };
+
+// Picture on each combo item's card.
+function comboSlotImage(key = "") {
+  if (key.startsWith("pizza")) return "/images/pizzas/overhead/pepperoni.webp";
+  if (key === "wings") return "/images/wings.jpg";
+  if (key === "bread") return "/images/sides/garlic-bread.jpg";
+  if (key === "pops") return "/images/drinks/combo-can-coke.webp";
+  if (key === "drink") return "/images/drinks/2l-coke.webp";
+  return "/images/menu_combos.png";
+}
+
+// Which item builder a combo spot opens.
+const slotType = (key) =>
+  key.includes("pizza") ? "pizza" : key === "wings" ? "wings" : key === "pops" ? "pops" : key === "drink" ? "drink" : "side";
 
 // re-exported for existing consumers (e.g. pages/menu.js)
 export { comboSections, comboThumbFor };
@@ -51,6 +73,9 @@ export default function ComboBuilder({
   const [upgrade, setUpgrade] = useState(null);
   const [isDirty, setIsDirty] = useState(false);
   const [pendingClose, setPendingClose] = useState(null); // fn to run after confirm
+  const [flashKey, setFlashKey] = useState(null); // the card that was just customized
+  const flashTimer = useRef(null);
+  useEffect(() => () => clearTimeout(flashTimer.current), []);
 
   // The pizza size the customer actually gets: the combo's base size, or
   // the upgraded size when an upgrade is picked (Pizza & Wings combos).
@@ -147,7 +172,12 @@ export default function ComboBuilder({
     }
     setCustomizingItem(null);
     setIsDirty(true);
+    clearTimeout(flashTimer.current);
+    setFlashKey(itemId);
+    flashTimer.current = setTimeout(() => setFlashKey(null), 2200);
   };
+
+  const openSlot = (key) => setCustomizingItem({ type: slotType(key), id: key });
 
   const getLockedWingsCount = (comboId) => comboWingsCount(comboId, upgrade);
 
@@ -185,10 +215,25 @@ export default function ComboBuilder({
     setUpgrade(null);
     setCustomizingItem(null);
     setIsDirty(false);
+    setFlashKey(null);
   };
 
   const comboIsComplete =
     !!selectedCombo && selectedCombo.items.every((k) => !!savedItems[k]);
+  const doneCount = selectedCombo ? selectedCombo.items.filter((k) => !!savedItems[k]).length : 0;
+  const nextKey = selectedCombo ? selectedCombo.items.find((k) => !savedItems[k]) : null;
+
+  // Under an empty spot: what goes there.
+  const slotHint = (key) => {
+    if (key.startsWith("pizza")) {
+      const t = comboIncludedToppings(selectedCombo?.id);
+      return `${pizzaSizeText({ size: pizzaSize })} pizza${t ? `, ${t} toppings` : ""}`.trim();
+    }
+    if (key === "wings") return `${comboWingsCount(selectedCombo?.id, upgrade)} wings, any flavour`;
+    if (key === "pops") return "Pick your 4 pops";
+    if (key === "drink") return "Pick your 2L drink";
+    return "Tap to choose";
+  };
 
   const addToCart = () => {
     if (!selectedCombo || !comboIsComplete) return;
@@ -268,22 +313,31 @@ export default function ComboBuilder({
         mode="portal"
         blockRogue
         freezeChild={false}
-        title={selectedCombo?.name || "Combo"}
+        title={editingItem ? "Edit Combo" : "Your Combo"}
       >
         {selectedCombo && (
           <div className="modal-body" style={{ padding: 0 }}>
-            <div style={{ padding: "1rem 1rem 1.25rem 1rem", color: TEXT_BROWN }}>
-              {/* ===== Section: Combo Details ===== */}
-              <Section title="Combo Details">
-                <h2 style={{ margin: 0 }}>{selectedCombo.name}</h2>
-                <p style={{ margin: "4px 0 8px 0", color: TEXT_BROWN }}>{selectedCombo.subtitle}</p>
-                <p style={{ margin: 0, color: TEXT_BROWN }}>
-                  <strong>Size:</strong> {sizeLabelMap[pizzaSize] || `${pizzaSize}"`}{" "}
-                  {upgrade === "toMedium" || upgrade === "toXL" ? "(upgraded)" : "(locked for this combo)"}
-                </p>
-              </Section>
+            <div style={{ padding: "0 0 0.5rem 0", color: TEXT_BROWN }}>
+              <DealHeader
+                name={selectedCombo.name}
+                rule={`${selectedCombo.subtitle}\nPizza size: ${pizzaSizeText({ size: pizzaSize }) || `${pizzaSize}"`}${
+                  upgrade === "toMedium" || upgrade === "toXL" ? " (upgraded)" : ""
+                }`}
+              />
 
-              {/* ===== Section: Upgrade ===== */}
+              <DealStatus ready={comboIsComplete} step={doneCount + 1}>
+                {comboIsComplete ? (
+                  <>
+                    Combo ready: <b>{modalPrice}.</b> {editingItem ? "Save your changes." : "Add it to your cart."}
+                  </>
+                ) : (
+                  <>
+                    {doneCount} of {selectedCombo.items.length} done. <b>Next: {comboItemLabel(nextKey)}.</b>
+                  </>
+                )}
+              </DealStatus>
+
+              {/* ===== Upgrade ===== */}
               {comboUpgradeOptions(selectedCombo.id).length > 0 && (
                 <Section title={comboUpgradeTitle(selectedCombo.id)}>
                   <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
@@ -315,87 +369,54 @@ export default function ComboBuilder({
                 </Section>
               )}
 
-              {/* ===== Section: Items ===== */}
-              <Section title="Items">
-                {selectedCombo.items.map((item, idx) => {
-                  const isFixedItem = fixedSlots(selectedCombo).includes(item);
-                  const isLast = idx === selectedCombo.items.length - 1;
+              {/* ===== Items: a card per spot, filled or dashed ===== */}
+              <DealSectionTitle>In your combo</DealSectionTitle>
+              {selectedCombo.items.map((item, idx) => {
+                const label = comboItemLabel(item);
+                const saved = savedItems[item];
+                if (fixedSlots(selectedCombo).includes(item)) {
                   return (
-                    <div
-                      key={idx}
-                      style={{
-                        paddingBottom: isLast ? 0 : "0.85rem",
-                        marginBottom: isLast ? 0 : "0.85rem",
-                        borderBottom: isLast ? "none" : `1px solid ${LIGHT_BORDER}`,
-                      }}
-                    >
-                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                        <strong className="combo-item-label">{comboItemLabel(item)}</strong>
-                        {isFixedItem ? (
-                          <span style={{ fontSize: "var(--fs-min)", color: TEXT_BROWN }}>Included: Garlic Bread</span>
-                        ) : (
-                          <button
-                            onClick={() =>
-                              setCustomizingItem({
-                                type: item.includes("pizza")
-                                  ? "pizza"
-                                  : item === "wings"
-                                  ? "wings"
-                                  : item === "pops"
-                                  ? "pops"
-                                  : item === "drink"
-                                  ? "drink"
-                                  : "side",
-                                id: item,
-                              })
-                            }
-                            style={{
-                              backgroundColor: MAROON,
-                              color: "white",
-                              border: "none",
-                              padding: "0.8rem 2rem",
-                              borderRadius: 30,
-                              cursor: "pointer",
-                              fontWeight: 900,
-                              fontSize: "1.2rem",
-                              lineHeight: 1,
-                              textTransform: "uppercase",
-                              letterSpacing: ".3px",
-                              fontFamily: "var(--font-heading, Oswald, sans-serif)",
-                            }}
-                          >
-                            Customize
-                          </button>
-                        )}
-                      </div>
-
-                      <div style={{ marginTop: "0.5rem", fontSize: "var(--fs-min)", color: TEXT_BROWN }}>
-                        {isFixedItem ? (
-                          <span className="combo-item-status combo-item-status--ok">
-                            <span className="combo-item-status__check"><ItemCheck size={16} /></span>
-                            Garlic Bread
-                          </span>
-                        ) : savedItems[item] ? (
-                          <span className="combo-item-status combo-item-status--ok">
-                            <span className="combo-item-status__check"><ItemCheck size={16} /></span>
-                            {savedItems[item].summary}
-                          </span>
-                        ) : (
-                          <span className="combo-item-status combo-item-status--warn">
-                            <span className="combo-item-status__dot" aria-hidden="true"></span>
-                            Not customized yet
-                          </span>
-                        )}
-                      </div>
-                    </div>
+                    <DealItemCard
+                      key={item}
+                      n={idx + 1}
+                      img={comboSlotImage(item)}
+                      title={FIXED_SUMMARY[item] || label}
+                      details="Included"
+                    />
                   );
-                })}
-              </Section>
+                }
+                if (saved) {
+                  const t = dealCardText(saved, label);
+                  return (
+                    <DealItemCard
+                      key={item}
+                      n={idx + 1}
+                      img={comboSlotImage(item)}
+                      title={item.startsWith("pizza") ? `${label}: ${t.title.replace(/ Pizza$/, "")}` : t.title}
+                      details={t.details}
+                      flash={flashKey === item}
+                      onEdit={() => openSlot(item)}
+                    />
+                  );
+                }
+                return (
+                  <DealEmptyCard
+                    key={item}
+                    n={idx + 1}
+                    title={label}
+                    hint={slotHint(item)}
+                    next={item === nextKey}
+                    onClick={() => openSlot(item)}
+                  />
+                );
+              })}
 
-              <ItemNote value={note} onChange={setNote} />
+              <div style={{ marginTop: "1rem" }}>
+                <ItemNote value={note} onChange={setNote} />
+              </div>
 
-              {/* ===== Quantity & Total ===== */}
-              <Section title="Quantity & Total">
+              {/* ===== Quantity ===== */}
+              <Section title="Quantity">
                 <div style={{ display: "flex", alignItems: "center", gap: "0.75rem" }}>
                   <button
                     type="button"
@@ -437,24 +458,18 @@ export default function ComboBuilder({
                   >
                     +
                   </button>
-
-                  <div style={{ marginLeft: "auto", fontWeight: 800 }}>{modalPrice}</div>
                 </div>
               </Section>
 
-              {/* ===== CTA ===== */}
-              {!comboIsComplete && (
-                <p style={{ margin: "0 0 0.5rem", fontSize: "var(--fs-min)", color: MAROON, fontWeight: 700 }}>
-                  Customize every item above before adding this combo to your cart.
-                </p>
-              )}
-              <button
+              <DealCta
+                enabled={comboIsComplete}
                 onClick={addToCart}
-                disabled={!comboIsComplete}
-                className="rs-pill-btn combo-add-btn"
-              >
-                {editingItem ? "Save Changes" : "Add Combo to Cart"}
-              </button>
+                label={
+                  comboIsComplete
+                    ? `${editingItem ? "Save Changes" : "Add Combo to Cart"} (${modalPrice})`
+                    : `${selectedCombo.items.length - doneCount} more to go`
+                }
+              />
             </div>
           </div>
         )}
