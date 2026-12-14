@@ -766,12 +766,13 @@ export function describeByoPizzaSections(data = {}) {
   }
 
   const sections = [];
-  if (left.length) sections.push({ label: "Left", text: left.join(", ") });
-  if (right.length) sections.push({ label: "Right", text: right.join(", ") });
-  // "Whole:" is only needed to tell it apart from Left/Right halves
+  // whole pizza first, then each half. "Whole:" is only needed to tell it
+  // apart from Left/Right halves
   if (whole.length) {
     sections.push({ label: left.length || right.length ? "Whole" : null, text: whole.join(", ") });
   }
+  if (left.length) sections.push({ label: "Left", text: left.join(", ") });
+  if (right.length) sections.push({ label: "Right", text: right.join(", ") });
 
   const dipBits = Object.entries(data.dips || {})
     .filter(([, qty]) => Number(qty) > 0)

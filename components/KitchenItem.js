@@ -3,7 +3,7 @@
 // How one order item reads on the kitchen screen, the kitchen receipt and
 // Past Orders. Written for the people making the food, not for customers:
 //   - a short title in caps ("LARGE 14\" PIZZA", "12 WINGS", "PANZEROTTI")
-//   - every detail on its own line, halves as LEFT HALF / RIGHT HALF / WHOLE
+//   - every detail on its own line, halves as WHOLE / LEFT HALF / RIGHT HALF
 //   - plain pizzas say CHEESE ONLY instead of showing nothing
 //   - things that are easy to miss (no cheese, no sauce, a different
 //     crust/sauce/cheese amount, sauce on the side, well done, gluten free,
@@ -72,9 +72,10 @@ function pizzaLines(p) {
     (where[at] || where.full).push(amt((p.toppingAmount || {})[t] || "Normal", t));
   }
   const halves = where.left.length || where.right.length;
+  // whole-pizza toppings first, then each half
+  if (where.full.length) out.push(line(where.full.join(", "), halves ? "WHOLE" : "Toppings"));
   if (where.left.length) out.push(line(where.left.join(", "), "LEFT HALF"));
   if (where.right.length) out.push(line(where.right.join(", "), "RIGHT HALF"));
-  if (where.full.length) out.push(line(where.full.join(", "), halves ? "WHOLE" : "Toppings"));
   if (!toppings.length) out.push(line(p.cheeseIncluded === false ? "NO TOPPINGS" : "CHEESE ONLY", null, true));
 
   // bake and extras
