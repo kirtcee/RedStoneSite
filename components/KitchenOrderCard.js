@@ -52,6 +52,84 @@ function payText(order) {
   return "Pay at store";
 }
 
+// Pays in store or at the door: staff key the subtotal into the POS.
+export const paysInPerson = (order) => !order.paid && order.cardStatus !== "held";
+
+// The receipt's price lines (deal savings, subtotal, delivery fee, tax, tip,
+// total). The subtotal is highlighted when it's the number for the POS.
+export function KitchenPrices({ order, className = "kp" }) {
+  const fees = order.fees || {};
+  const money = (c) => (c != null ? formatMoney(c) : "N/A");
+  const pos = paysInPerson(order);
+  return (
+    <div className={className}>
+      {order.discountCents > 0 && (
+        <div className="kp-row">
+          <span>Deal savings</span>
+          <span>-{money(order.discountCents)}</span>
+        </div>
+      )}
+      {order.subtotalCents != null && (
+        <div className={`kp-row${pos ? " kp-row--pos" : ""}`}>
+          <span>{pos ? "Subtotal (enter on POS)" : "Subtotal"}</span>
+          <span>{money(order.subtotalCents)}</span>
+        </div>
+      )}
+      {fees.deliveryCents > 0 && (
+        <div className="kp-row">
+          <span>Delivery fee</span>
+          <span>{money(fees.deliveryCents)}</span>
+        </div>
+      )}
+      {fees.taxCents != null && (
+        <div className="kp-row">
+          <span>Tax</span>
+          <span>{money(fees.taxCents)}</span>
+        </div>
+      )}
+      {fees.tipCents > 0 && (
+        <div className="kp-row">
+          <span>Tip</span>
+          <span>{money(fees.tipCents)}</span>
+        </div>
+      )}
+      <div className="kp-row kp-row--total">
+        <span>Total</span>
+        <span>{money(order.totalCents)}</span>
+      </div>
+      <style jsx>{`
+        .kp-row {
+          display: flex;
+          justify-content: space-between;
+          gap: 12px;
+          padding: 3px 0;
+          font-size: 17px;
+          font-weight: 600;
+          color: #444;
+        }
+        .kp-row--pos {
+          margin: 4px -10px;
+          padding: 8px 10px;
+          border-radius: 10px;
+          background: #fff3c4;
+          border: 2px solid #e0b000;
+          color: #000;
+          font-size: 21px;
+          font-weight: 800;
+        }
+        .kp-row--total {
+          margin-top: 4px;
+          padding-top: 8px;
+          border-top: 1px solid #e3e3e3;
+          font-size: 20px;
+          font-weight: 800;
+          color: #000;
+        }
+      `}</style>
+    </div>
+  );
+}
+
 function Detail({ lines }) {
   return lines.map((l, i) => (
     <div key={i} className={`kc-detail${l.alert ? " kc-detail--alert" : ""}`}>
@@ -236,8 +314,7 @@ export default function KitchenOrderCard({
         </ul>
 
         <div className="kc-total">
-          <span>Total</span>
-          <span>{order.totalCents != null ? formatMoney(order.totalCents) : "N/A"}</span>
+          <KitchenPrices order={order} />
         </div>
         {extraPay && <div className="kc-extra">{extraPay}</div>}
 
@@ -424,13 +501,7 @@ export default function KitchenOrderCard({
           font-weight: 700;
           overflow-wrap: anywhere;
         }
-        .kc-total {
-          display: flex;
-          justify-content: space-between;
-          padding: 14px 18px 2px;
-          font-size: 20px;
-          font-weight: 800;
-        }
+        .kc-total { padding: 12px 18px 2px; }
         .kc-extra { padding: 0 18px; font-size: 16px; font-weight: 600; color: #555; }
         .kc-tools {
           display: flex;

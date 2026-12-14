@@ -14,7 +14,7 @@
 import { formatMoney } from "./Pricing";
 import { kitchenItemLines } from "./KitchenItem";
 import KitchenCancelOrder from "./KitchenCancelOrder";
-import { orderView, HEAD_COLORS, Icon, Detail } from "./KitchenOrderCard";
+import { orderView, HEAD_COLORS, Icon, Detail, KitchenPrices } from "./KitchenOrderCard";
 import { TIME_STEP, clockFor } from "../utils/orderTiming";
 import { clockText, orderRef } from "../utils/orderText";
 
@@ -99,8 +99,7 @@ export default function KitchenOrderDetail({
             );
           })}
           <div className="kd-total">
-            <span>Total</span>
-            <span>{order.totalCents != null ? formatMoney(order.totalCents) : "N/A"}</span>
+            <KitchenPrices order={order} />
           </div>
           {v.extraPay && <div className="kd-extra">{v.extraPay}</div>}
         </section>
@@ -287,7 +286,7 @@ export default function KitchenOrderDetail({
           overflow-wrap: anywhere;
         }
         .kd-note--item { margin-left: 38px; }
-        .kd-total { display: flex; justify-content: space-between; padding: 16px 0 2px; font-size: 22px; font-weight: 800; }
+        .kd-total { padding: 14px 0 2px; max-width: 520px; }
         .kd-extra { font-size: 17px; font-weight: 600; color: #555; }
         .kd-side {
           overflow-y: auto;

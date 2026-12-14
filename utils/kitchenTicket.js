@@ -124,7 +124,11 @@ export function ticketPng(order, id, { copy = null } = {}) {
   r.text(`${count} total item${count === 1 ? "" : "s"}`);
   r.gap(4);
   if (order.discountCents > 0) r.pair("Deal savings", `-${formatMoney(order.discountCents)}`);
-  if (order.subtotalCents != null) r.pair("Subtotal", formatMoney(order.subtotalCents));
+  // pays in store / at the door: the subtotal is what staff key into the POS
+  const posSubtotal = !order.paid && order.cardStatus !== "held";
+  if (order.subtotalCents != null) {
+    r.pair("Subtotal", formatMoney(order.subtotalCents), posSubtotal ? { bold: true, size: "lg" } : undefined);
+  }
   if (fees.deliveryCents > 0) r.pair("Delivery fee", formatMoney(fees.deliveryCents));
   if (fees.taxCents != null) r.pair("Tax", formatMoney(fees.taxCents));
   if (fees.tipCents > 0) r.pair("Tip", formatMoney(fees.tipCents));
