@@ -325,14 +325,14 @@ export default function ComboBuilder({
                 }`}
               />
 
-              <DealStatus ready={comboIsComplete} step={doneCount + 1}>
+              <DealStatus ready={comboIsComplete} step={selectedCombo.items.indexOf(nextKey) + 1}>
                 {comboIsComplete ? (
                   <>
                     Combo ready: <b>{modalPrice}.</b> {editingItem ? "Save your changes." : "Add it to your cart."}
                   </>
                 ) : (
                   <>
-                    {doneCount} of {selectedCombo.items.length} done. <b>Next: {comboItemLabel(nextKey)}.</b>
+                    {doneCount} of {selectedCombo.items.length} done. <b>Next: {comboItemLabel(nextKey)}.</b> Tap it below to customize.
                   </>
                 )}
               </DealStatus>
@@ -407,6 +407,7 @@ export default function ComboBuilder({
                     hint={slotHint(item)}
                     next={item === nextKey}
                     onClick={() => openSlot(item)}
+                    action={item === "pops" || item === "drink" ? "Choose" : "Customize"}
                   />
                 );
               })}

@@ -87,6 +87,14 @@ export default function AddedToCartNotice() {
   const items = cart?.items || [];
   const count = items.reduce((n, it) => n + (Number(it.qty) || 1), 0);
 
+  // a deal is one entry: "Pick 2 or More" then "2 items for $16.97"
+  const d = added.deal;
+  const dealLine = d
+    ? `${d.more ? "Added " : ""}${d.count} ${d.more ? "more " : ""}item${d.count === 1 ? "" : "s"}${
+        d.priceCents != null ? ` for ${formatMoney(d.priceCents)}` : ""
+      }`
+    : null;
+
   const viewCart = () => {
     close();
     router.push("/cart");
@@ -99,6 +107,7 @@ export default function AddedToCartNotice() {
         <div className="atc-text">
           <div className="atc-title">Added to your order</div>
           <div className="atc-name">{name}</div>
+          {dealLine && <div className="atc-deal">{dealLine}</div>}
           <div className="atc-sum">
             {count} item{count === 1 ? "" : "s"} in your cart, {formatMoney(cart?.subtotalCents || 0)}
           </div>
@@ -192,6 +201,11 @@ export default function AddedToCartNotice() {
           font-weight: var(--w-semibold);
           color: #000;
           overflow-wrap: anywhere;
+        }
+        .atc-deal {
+          font-size: var(--fs-min);
+          font-weight: var(--w-medium);
+          color: #4f7a2c;
         }
         .atc-sum {
           font-size: var(--fs-min);

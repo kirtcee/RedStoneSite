@@ -291,7 +291,7 @@ export default function DealBuilder({ onClose: onCloseProp }) {
       if (!listIsComplete) return;
       units = builds.map((unit) => ({ slot: unit.itemKey, unit }));
     }
-    if (units.length) applyDealItems({ dealId: deal.id, ref: openDealRef, units });
+    if (units.length) applyDealItems({ dealId: deal.id, ref: openDealRef, units, priceCents: previewCents });
     resetAll();
     onClose();
   };
@@ -386,14 +386,14 @@ export default function DealBuilder({ onClose: onCloseProp }) {
           <DealHeader name={headerName} rule={headerRule} />
 
           {isBundle ? (
-            <DealStatus ready={bundleIsComplete} step={bundleDone + 1}>
+            <DealStatus ready={bundleIsComplete} step={bundleSlots.indexOf(currentBundleKey) + 1}>
               {bundleIsComplete ? (
                 <>
                   Deal ready{previewCents != null ? <>: <b>{formatMoney(previewCents)}.</b></> : "."} Add it to your cart.
                 </>
               ) : (
                 <>
-                  {bundleDone} of {bundleSlots.length} done. <b>Next: {slotTitle(currentBundleKey)}.</b>
+                  {bundleDone} of {bundleSlots.length} done. <b>Next: {slotTitle(currentBundleKey)}.</b> Tap it below to customize.
                 </>
               )}
             </DealStatus>
@@ -408,7 +408,7 @@ export default function DealBuilder({ onClose: onCloseProp }) {
               ) : unitCount === 0 ? (
                 <>
                   Pick {minQty > 1 ? `at least ${minQty} ${itemWords}` : `your ${itemWord}`}
-                  {singleEligible ? "." : " from the list below."}
+                  {singleEligible ? ". Tap it below to customize." : " from the list below."}
                 </>
               ) : (
                 <>
@@ -451,6 +451,7 @@ export default function DealBuilder({ onClose: onCloseProp }) {
                   hint={slotHint(config)}
                   next={key === currentBundleKey}
                   onClick={() => startSlot(key)}
+                  action="Customize"
                 />
               );
             })}
@@ -483,18 +484,19 @@ export default function DealBuilder({ onClose: onCloseProp }) {
                     title={singleEligible ? `${shortLabel(singleEligible)} ${n}` : `Item ${n}`}
                     hint={singleEligible ? slotHint(singleEligible) : "Pick one from the list below"}
                     next={j === 0}
-                    onClick={singleEligible ? () => startNewUnit(singleEligible) : j === 0 ? scrollToChoices : undefined}
+                    onClick={singleEligible ? () => startNewUnit(singleEligible) : scrollToChoices}
+                    action={singleEligible ? "Customize" : "Choose"}
                   />
                 );
               })}
               {needMore === 0 && !listAtMax && (
-                <button
-                  type="button"
-                  className="dk-addmore"
+                <DealEmptyCard
+                  optional
+                  title={`Add another ${singleEligible ? shortLabel(singleEligible).toLowerCase() : "item"}`}
+                  hint={`${formatMoney(deal.price)} each${maxQty ? `, up to ${maxQty}` : ""}. Your deal is already set.`}
                   onClick={singleEligible ? () => startNewUnit(singleEligible) : scrollToChoices}
-                >
-                  + Add another {singleEligible ? shortLabel(singleEligible).toLowerCase() : "item"} ({formatMoney(deal.price)})
-                </button>
+                  action={singleEligible ? "Add" : "Choose"}
+                />
               )}
 
               {/* the menu of things this deal allows (not needed when there's only one) */}

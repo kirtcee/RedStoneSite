@@ -70,15 +70,24 @@ export function DealItemCard({ n, img, title, details, onEdit, onRemove, flash, 
 }
 
 // next: the spot to fill now (red outline). onClick: tapping opens its builder.
-export function DealEmptyCard({ n, title, hint, next, onClick }) {
+// action: the words on the right ("Customize", "Choose") so people know to tap.
+// optional: an extra spot they may add (green, "Optional" tag), never required.
+export function DealEmptyCard({ n, title, hint, next, onClick, action, optional }) {
   const Tag = onClick ? "button" : "div";
+  const cls = `dk-empty${next ? " dk-empty--next" : ""}${optional ? " dk-empty--optional" : ""}`;
   return (
-    <Tag type={onClick ? "button" : undefined} className={`dk-empty${next ? " dk-empty--next" : ""}`} onClick={onClick}>
-      <span className="dk-empty__n">{n}</span>
+    <Tag type={onClick ? "button" : undefined} className={cls} onClick={onClick}>
+      <span className="dk-empty__n">{optional ? "+" : n}</span>
       <span className="dk-empty__txt">
+        {optional && <span className="dk-empty__tag">Optional</span>}
         <b>{title}</b>
         {hint && <span className="dk-empty__hint">{hint}</span>}
       </span>
+      {action && (
+        <span className="dk-empty__act" aria-hidden="true">
+          {action} ›
+        </span>
+      )}
     </Tag>
   );
 }

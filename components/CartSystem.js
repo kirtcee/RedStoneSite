@@ -334,7 +334,7 @@ export function CartProvider({ children, onEditItem }) {
   // coupon. `ref` is an existing coupon in the cart (adding more items to
   // it); leave it out to apply the coupon fresh. `units`: [{ slot, unit }],
   // `unit` being what that item's builder returned.
-  const reallyApplyDealItems = useCallback(({ dealId, ref = null, units = [] }) => {
+  const reallyApplyDealItems = useCallback(({ dealId, ref = null, units = [], priceCents = null }) => {
     const deal = findDealById(dealId);
     if (!deal || !units.length) return;
     if (units.some(({ unit }) => blockIfSoldOut(unit))) return;
@@ -343,7 +343,8 @@ export function CartProvider({ children, onEditItem }) {
     setItems((prev) =>
       units.reduce((acc, { slot, unit }) => mergeIntoItems(acc, dealUnitToCartItem(deal, slot, unit, dealRef)), prev)
     );
-    setLastAdded({ name: deal.name, at: Date.now() });
+    // the "Added to your order" popup shows the deal as one entry
+    setLastAdded({ name: deal.name, deal: { count: units.length, priceCents, more: !!ref }, at: Date.now() });
   }, []);
 
   const applyDealItems = useCallback(
