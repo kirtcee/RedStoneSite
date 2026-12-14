@@ -3,6 +3,7 @@ import { ORDER_NOTE_MAX } from "../utils/orderRules";
 import useSoldOut, { currentSoldOut } from "../hooks/useSoldOut";
 import { soldOutIn } from "../utils/availability";
 import { track } from "../utils/analytics";
+import { trackAddToCart } from "./AdTracking";
 import React, {
   createContext,
   useContext,
@@ -325,6 +326,7 @@ export function CartProvider({ children, onEditItem }) {
         qty: Number(raw?.qty) || 1,
         price_cents: priceLineItem(raw),
       });
+      trackAddToCart(priceLineItem(raw), raw?.pizzaName || raw?.name || raw?.side || raw?.comboId || raw?.type);
     } catch {
       // analytics must never stop an item being added
     }
@@ -345,6 +347,9 @@ export function CartProvider({ children, onEditItem }) {
     );
     // the "Added to your order" popup shows the deal as one entry
     setLastAdded({ name: deal.name, deal: { count: units.length, priceCents, more: !!ref }, at: Date.now() });
+    try {
+      trackAddToCart(priceCents ?? deal.price, deal.name);
+    } catch {}
   }, []);
 
   const applyDealItems = useCallback(

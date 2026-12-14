@@ -1,6 +1,8 @@
 // pages/_app.js
 import { installBackToClose } from "../hooks/useBackToClose";
 import { initAnalytics } from "../utils/analytics";
+import { captureAttribution } from "../utils/attribution";
+import AdTracking from "../components/AdTracking";
 import OrderingNotice from "../components/OrderingNotice";
 import SoldOutNotice from "../components/SoldOutNotice";
 import AddedToCartNotice from "../components/AddedToCartNotice";
@@ -32,6 +34,10 @@ function RootApp({ Component, pageProps }) {
   useEffect(() => {
     if (router.isReady) initAnalytics(router.pathname);
   }, [router.isReady, router.pathname]);
+  // remember where this visitor came from (ad, flyer, search...) for their order
+  useEffect(() => {
+    if (router.isReady) captureAttribution();
+  }, [router.isReady, router.asPath]);
   const isStaffPage = /^\/(kitchen|stats)/.test(router.pathname);
   const [editingItem, setEditingItem] = useState(null);
 
@@ -139,6 +145,7 @@ function RootApp({ Component, pageProps }) {
         <DeliveryMinimumOverlay />
         <SoldOutNotice />
         <AddedToCartNotice />
+        <AdTracking />
         {/* The coupon builder — driven by CartProvider's openDealId, so a code
             redeemed anywhere (/cart, checkout), a card clicked on /coupons, or
             "Add another item to this coupon" all open this same builder. */}

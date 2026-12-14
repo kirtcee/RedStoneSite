@@ -9,6 +9,7 @@
 // timing, contact info) — never a total. Every price is recomputed here
 // with components/Pricing.js, the same pricing the UI shows, so a tampered
 // browser can't change what an order costs.
+import { cleanAttribution } from "./attribution";
 import { soldOutIn } from "./availability";
 import { priceLineItem, priceCart } from "../components/Pricing";
 import { findDealById } from "./dealCatalog";
@@ -113,6 +114,7 @@ export function buildOrder(body, { uid, paymentMethod, deliveryQuote = null, wai
     tipCents: rawTip,
     doorPayment: rawDoor,
     orderNote: rawOrderNote,
+    attribution: rawAttribution,
   } = body || {};
 
   if (!Array.isArray(rawItems) || rawItems.length === 0) return fail(400, "empty_cart");
@@ -273,6 +275,8 @@ export function buildOrder(body, { uid, paymentMethod, deliveryQuote = null, wai
         clampWait(serviceMethod, waitTimes?.[waitKey(serviceMethod)] ?? MIN_WAIT[waitKey(serviceMethod)])
       ),
       completed: false,
+      // where the customer came from (ad, flyer, search...): utils/attribution.js
+      source: cleanAttribution(rawAttribution),
     },
   };
 }

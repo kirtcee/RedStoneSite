@@ -10,6 +10,7 @@ import { formatMoney, priceLineItem } from "../components/Pricing";
 import { comboItemLabel } from "../utils/comboCatalog";
 import { getNameAndSubtitle, orderRef, formatScheduleText } from "../utils/orderText";
 import { STORE_PHONE } from "../utils/orderRules";
+import { trackPurchase } from "../components/AdTracking";
 
 const PHONE = STORE_PHONE || "905-385-9888";
 const SLOW_CONFIRM_MS = 2 * 60000; // after this, "the store hasn't confirmed yet" + phone number
@@ -113,6 +114,11 @@ export default function OrderConfirmation() {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [router.isReady, orderId]);
+
+  // Ad platforms: this order was placed (once per order, components/AdTracking.js)
+  useEffect(() => {
+    if (order && typeof orderId === "string" && !order.cancelled) trackPurchase(orderId, order);
+  }, [order, orderId]);
 
   // Live updates: once the order has loaded, follow it so the page switches
   // from "waiting for the store" to "confirmed" (and shows time changes or a

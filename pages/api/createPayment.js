@@ -5,6 +5,7 @@
 // and creates a Stripe PaymentIntent for that exact amount. Returns the
 // PaymentIntent's client secret so the browser can confirm the card
 // payment with Stripe, plus the order id.
+import { clientInfo } from "../../utils/adConversions";
 import { checkRecaptcha } from "../../utils/recaptchaServer";
 import { emailConfigured } from "../../utils/orderEmail";
 import { adminDb, adminSetupProblem } from "../../utils/firebaseAdmin";
@@ -93,6 +94,7 @@ async function handle(req, res) {
       order,
       paymentIntentId: intent.id,
       status: "awaiting_payment",
+      client: clientInfo(req), // for telling Meta about the order once paid (utils/adConversions.js)
       createdAt: FieldValue.serverTimestamp(),
     });
   } catch (e) {

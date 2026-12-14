@@ -16,6 +16,7 @@
 //      (pages/api/finalizePayment.js) AND by Stripe's webhook
 //      (pages/api/stripeWebhook.js), whichever comes first; running it twice
 //      is harmless.
+import { sendPurchaseConversion } from "./adConversions";
 import { adminDb } from "./firebaseAdmin";
 import { FieldValue } from "firebase-admin/firestore";
 import { pickupTimeFor } from "./orderBuilder";
@@ -98,6 +99,8 @@ export async function finalizeCardOrder(orderId) {
     tx.update(pendingRef, { status: "paid", paidAt: FieldValue.serverTimestamp() });
   });
 
+  // Tell Meta about the order, once (only the call that created it)
+  if (created) await sendPurchaseConversion({ orderId, order: created, client: pending.client || {} });
   // The confirmation email is sent when the kitchen accepts (pages/api/acceptOrder.js).
   return { ok: true, status: "paid" };
 }

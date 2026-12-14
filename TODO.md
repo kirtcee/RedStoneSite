@@ -242,6 +242,16 @@ Domains → DNS, find the email records (MX / TXT) — **never touch those**.
          suggested from busy times, order speed by time and by staff pairing.
       Before switching off Clover: find the lease end date and buyout cost
       (call the number on the lease charge). Run both side by side until then.
+- [ ] **Ad tracking: switch on** (code is live, off until these are in Vercel,
+      then Redeploy): NEXT_PUBLIC_META_PIXEL_ID, META_CAPI_TOKEN (Sensitive),
+      NEXT_PUBLIC_GOOGLE_ADS_ID (AW-...), NEXT_PUBLIC_GOOGLE_ADS_PURCHASE_LABEL.
+      Meta: verify redstonepizza.net (DNS TXT in Squarespace). Google: turn on
+      Enhanced conversions (Google tag). Test with a pay-in-store order, check
+      Events Manager / Google Ads, cancel it. Optional META_TEST_EVENT_CODE while
+      testing (remove after). Links: Meta ads add
+      utm_source=meta&utm_medium=paid&utm_campaign={{campaign.name}}&utm_content={{ad.name}};
+      flyers / QR codes use ?src=flyer (any word). Report: kitchen Order History,
+      "Where orders came from".
 - [ ] **4G/LTE backup internet** (do this one soon, cheap and high value):
       a router with a data SIM that takes over when the shop internet is slow
       or down (~$100–$200 + a small data plan). Protects card payments,

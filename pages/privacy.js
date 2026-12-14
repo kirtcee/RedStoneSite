@@ -54,6 +54,7 @@ const sections = [
     heading: "6. Cookies and Similar Technologies",
     body: [
       "The Services use browser storage and similar technologies to operate the Services, remember your preferences and selections, and collect information about how the Services are used. You may be able to disable or clear these technologies through your browser settings; however, doing so may affect the functionality of the Services.",
+      "Advertising. We advertise on Meta (Facebook and Instagram) and Google. To learn which of our ads lead to orders, the Services use the Meta Pixel and the Google Ads tag, and we remember the ad or link that brought you to the Services (for example, a campaign tag) and save it with your order. When you place an order, we may share with Meta and Google the order value, an order identifier, technical information such as your IP address and browser type, and your email address, phone number and name in hashed (scrambled) form, so they can match the order to an ad you interacted with. Meta and Google may use this information as described in their own privacy policies. You can limit ad personalization in your Meta and Google account settings, and you can block these technologies through your browser settings or a content blocker without affecting your ability to order.",
     ],
   },
   {

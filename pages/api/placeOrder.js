@@ -19,6 +19,7 @@ import { getWaitTimes } from "../../utils/waitTimesServer";
 import { getOrderingStatus } from "../../utils/orderingStatusServer";
 import { getSoldOut } from "../../utils/availabilityServer";
 import { MAX_OPEN_PAY_LATER } from "../../utils/orderRules";
+import { sendPurchaseConversion, clientInfo } from "../../utils/adConversions";
 
 function reject(res, status, reason) {
   res.status(status).json({ ok: false, reason });
@@ -77,6 +78,8 @@ async function handle(req, res) {
       ...built.order,
       createdAt: FieldValue.serverTimestamp(),
     });
+    // Tell Meta about the order (off until its keys are set; never fails the order)
+    await sendPurchaseConversion({ orderId: ref.id, order: built.order, client: clientInfo(req) });
     // The confirmation email goes out when the kitchen accepts (pages/api/acceptOrder.js).
     res.status(200).json({ ok: true, id: ref.id });
   } catch (e) {

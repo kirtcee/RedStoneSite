@@ -8,6 +8,7 @@
 //
 // Loads up to 300 orders for the period; "Load More" fetches 300 more.
 // Uses the same Firestore index as the live board (completed + createdAt).
+import { sourceLabel } from "../utils/attribution";
 import { cancelReasonLabel } from "../utils/cancelReasons";
 import { useEffect, useMemo, useState } from "react";
 import { collection, onSnapshot, orderBy, query, where, limit, doc, updateDoc, Timestamp } from "firebase/firestore";
@@ -112,6 +113,20 @@ export default function KitchenPastOrders({ open, onClose, describeItem, onPrint
     return t;
   }, [results]);
 
+  // "Where orders came from" (utils/attribution.js), biggest first
+  const sources = useMemo(() => {
+    const by = {};
+    for (const o of results) {
+      if (o.cancelled) continue;
+      const k = sourceLabel(o.source);
+      by[k] = by[k] || { label: k, count: 0, cents: 0 };
+      by[k].count += 1;
+      by[k].cents += o.totalCents || 0;
+    }
+    return Object.values(by).sort((a, b) => b.cents - a.cents);
+  }, [results]);
+  const [showSources, setShowSources] = useState(false);
+
   const reopen = async (o) => {
     if (!window.confirm(`Put the order for ${o.contact?.name || "this customer"} back on the live board?`)) return;
     try {
@@ -170,6 +185,26 @@ export default function KitchenPastOrders({ open, onClose, describeItem, onPrint
             <small>{totals.personCount} order{totals.personCount === 1 ? "" : "s"}</small>
           </div>
         </div>
+        {!loading && sources.length > 0 && (
+          <div className="po-src">
+            <button type="button" className="po-src__toggle" onClick={() => setShowSources((v) => !v)} aria-expanded={showSources}>
+              Where orders came from {showSources ? "▾" : "▸"}
+            </button>
+            {showSources && (
+              <div className="po-src__list">
+                {sources.map((r) => (
+                  <div key={r.label} className="po-src__row">
+                    <span>{r.label}</span>
+                    <span>
+                      {r.count} order{r.count === 1 ? "" : "s"}
+                    </span>
+                    <strong>{formatMoney(r.cents)}</strong>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
         <input
           className="po-search"
           type="search"
@@ -297,6 +332,28 @@ export default function KitchenPastOrders({ open, onClose, describeItem, onPrint
           font: inherit; font-size: 17px; font-weight: 700; cursor: pointer; color: #111;
         }
         .po-ranges button.is-on { background: #111; border-color: #111; color: #fff; }
+        .po-src { margin-top: 10px; }
+        .po-src__toggle {
+          border: 0;
+          background: none;
+          padding: 6px 0;
+          font: inherit;
+          font-size: 17px;
+          font-weight: 700;
+          color: #222;
+          cursor: pointer;
+        }
+        .po-src__list { border: 1px solid #e3e3e3; border-radius: 12px; overflow: hidden; }
+        .po-src__row {
+          display: grid;
+          grid-template-columns: 1fr auto auto;
+          gap: 14px;
+          padding: 10px 14px;
+          font-size: 17px;
+          border-top: 1px solid #eee;
+        }
+        .po-src__row:first-child { border-top: 0; }
+        .po-src__row span:nth-child(2) { color: #666; }
         .po-totals { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
         .po-total {
           display: flex; flex-direction: column; gap: 2px; padding: 12px 14px;

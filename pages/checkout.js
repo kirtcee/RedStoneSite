@@ -24,6 +24,8 @@ import SchedulePickerOverlay from "../components/SchedulePickerOverlay";
 import { DELIVERY_MINIMUM_CENTS, TIP_PERCENTS, tipAllowed, tipCentsFor, payLaterAllowed, PAY_LATER_MAX_CENTS } from "../utils/orderRules";
 import useWaitTimes from "../hooks/useWaitTimes";
 import { track } from "../utils/analytics";
+import { trackInitiateCheckout } from "../components/AdTracking";
+import { getAttribution } from "../utils/attribution";
 import { loadRecaptcha, recaptchaToken, RECAPTCHA_SITE_KEY } from "../utils/recaptcha";
 import {
   canOrderNow,
@@ -242,6 +244,14 @@ export default function CheckoutPage() {
     const id = setInterval(check, 30000);
     return () => clearInterval(id);
   }, [orderTiming, scheduleDate, scheduleTime, ordering.rev]);
+  // ad platforms: "started checkout", once per visit to this page
+  const checkoutTracked = useRef(false);
+  useEffect(() => {
+    if (checkoutTracked.current || !items.length || totals?.total == null) return;
+    checkoutTracked.current = true;
+    trackInitiateCheckout(totals.total, items.length);
+  }, [items.length, totals?.total]);
+
   // what an order looked like, for analytics (no personal details)
   const orderStats = (payment) => ({
     payment,
@@ -408,6 +418,7 @@ export default function CheckoutPage() {
         phone: form.phone.trim(),
       },
       paymentMethod: form.payment,
+      attribution: getAttribution(), // where they came from (utils/attribution.js)
       ...(String(cart?.orderNote || "").trim() ? { orderNote: cart.orderNote.trim() } : {}),
       ...(tipOn && tipCents > 0 ? { tipCents } : {}),
       ...(doorPayOn
