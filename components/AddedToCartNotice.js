@@ -95,6 +95,10 @@ export default function AddedToCartNotice() {
       }`
     : null;
 
+  // the deal is the whole cart: the cart line would just say the same thing
+  const sumRepeats =
+    !!d && !d.more && d.priceCents != null && count === d.count && (cart?.subtotalCents || 0) === d.priceCents;
+
   const viewCart = () => {
     close();
     router.push("/cart");
@@ -108,9 +112,11 @@ export default function AddedToCartNotice() {
           <div className="atc-title">Added to your order</div>
           <div className="atc-name">{name}</div>
           {dealLine && <div className="atc-deal">{dealLine}</div>}
-          <div className="atc-sum">
-            {count} item{count === 1 ? "" : "s"} in your cart, {formatMoney(cart?.subtotalCents || 0)}
-          </div>
+          {!sumRepeats && (
+            <div className="atc-sum">
+              {count} item{count === 1 ? "" : "s"} in your cart, {formatMoney(cart?.subtotalCents || 0)}
+            </div>
+          )}
         </div>
       </div>
       <div className="atc-btns">
