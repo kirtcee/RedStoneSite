@@ -179,6 +179,7 @@ export default function KitchenOrderDetail({
             Not ready yet
           </button>
         )}
+        {v.ready && order.autoReady && <span className="kd-pill">Auto ready</span>}
         <span className="kd-foot__space" />
         {v.action === "done" ? (
           <button

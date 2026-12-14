@@ -156,6 +156,7 @@ export default function KitchenOrderCard({
 
       <div className="kc-sub">
         <span>{isDelivery ? "Delivery" : "Carryout"}</span>
+        {v.ready && order.autoReady && <span className="kc-auto">Auto ready</span>}
         <span className={`kc-pay${order.paid ? " kc-pay--paid" : ""}`}>{v.payText}</span>
       </div>
 
@@ -342,6 +343,16 @@ export default function KitchenOrderCard({
         }
         .kc-pay { font-size: 15px; font-weight: 700; color: #8a5a00; text-align: right; }
         .kc-pay--paid { color: #0b7a3b; }
+        /* readied by the timer, not by a tap */
+        .kc-auto {
+          font-size: 15px;
+          font-weight: 700;
+          color: #fff;
+          background: #6b6b6b;
+          border-radius: 999px;
+          padding: 3px 10px;
+          white-space: nowrap;
+        }
         .kc-scroll { flex: 1 1 auto; overflow-y: auto; -webkit-overflow-scrolling: touch; }
         .kc-facts {
           display: flex;

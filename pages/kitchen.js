@@ -92,9 +92,20 @@ export default function KitchenDashboard() {
     }, UNDO_MS);
   };
   // Mark ready (the card turns burgundy) or back to not ready
+  // "Not ready yet" on a carryout order holds off auto-ready until its time
+  // is moved later (+5), so it doesn't flip straight back to Ready.
   const markReady = async (id, isReady) => {
+    const o = orders.find((x) => x.id === id);
+    const patch = isReady
+      ? { readyAt: serverTimestamp(), autoReady: deleteField() }
+      : {
+          readyAt: deleteField(),
+          autoReady: deleteField(),
+          // only once its time has come; an early mis-tap still auto-readies on time
+          ...(o && dueMs(o) <= Date.now() ? { autoReadyHeldMs: dueMs(o) } : {}),
+        };
     try {
-      await updateDoc(doc(db, "orders", id), { readyAt: isReady ? serverTimestamp() : deleteField() });
+      await updateDoc(doc(db, "orders", id), patch);
     } catch (err) {
       console.error("Could not mark ready", err);
       alert("Couldn't save. Check the connection and try again.");
@@ -450,6 +461,26 @@ export default function KitchenDashboard() {
   const visible = orders.filter((o) => !completing[o.id]);
   const isLater = (o) => o.orderTiming === "later" && dueMs(o) - now > LATER_AFTER_MS;
   const byDue = (a, b) => dueMs(a) - dueMs(b);
+
+  // Carryout orders mark themselves ready when their timer runs out (like
+  // DoorDash / Uber); the card shows "Auto ready" and "Not ready yet" undoes
+  // it. Delivery stays manual: ready means it's going out with a driver.
+  const autoTriedRef = useRef(new Set());
+  useEffect(() => {
+    for (const o of orders) {
+      if (!o.acceptedAt || o.readyAt || o.completed || o.cancelled) continue;
+      if (o.serviceMethod === "Delivery") continue;
+      const due = dueMs(o);
+      if (!due || due > now || due <= (o.autoReadyHeldMs || 0)) continue;
+      const key = `${o.id}:${due}`;
+      if (autoTriedRef.current.has(key)) continue;
+      autoTriedRef.current.add(key);
+      updateDoc(doc(db, "orders", o.id), { readyAt: serverTimestamp(), autoReady: true }).catch((err) => {
+        console.error("Could not auto-mark ready", err);
+        autoTriedRef.current.delete(key); // try again on the next tick
+      });
+    }
+  }, [now, orders]);
 
   // Board filters (tabs at the top)
   const [filter, setFilter] = useState("all");
