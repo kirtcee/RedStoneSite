@@ -206,6 +206,46 @@ Domains → DNS, find the email records (MX / TXT) — **never touch those**.
       Privacy Policy, which phone company we use now. Rough cost a few cents
       per call. Build in steps: live transcript, then the AI draft order.
       Later option: AI answers calls by itself.
+- [ ] **Our own POS + one system for everything** (big project; not the
+      highest ROI yet, build when the shop is ready for it). Idea: every order
+      (phone, walk-in, website, DoorDash / Uber / Skip) lands in ONE system,
+      so we finally have real data instead of paper.
+      Pieces, roughly in build order:
+      1. **Order-taking screen** (walk-in + phone) on the tablet, as fast as
+         pen and paper: big buttons for top sellers, tap-grid toppings with
+         Whole/Left/Right, phone number lookup + "same as last time", deals
+         applied automatically, ticket prints on save, same kitchen screen.
+         First: photos of real handwritten tickets + top 10 items, then a
+         prototype staff try during a quiet time (no payments needed).
+      2. **Card payments with Stripe Terminal** (counter reader WisePOS E /
+         S700; M2 or Tap to Pay for drivers). "Charge" sends the exact amount
+         to the reader. Fix Clover's failed-tap problem: separate yellow
+         "Processing, keep the customer" / green APPROVED / red DID NOT GO
+         THROUGH (loud, repeats), ~15 s slow-connection warning, connection
+         check before charging, order stays UNPAID and can't be closed
+         without a warning. Cash: change due + drawer kick via the Star printer.
+      3. **AI phone ordering** (see the item above): AI builds the order from
+         the call, reads it back to confirm, it goes straight into the system.
+         Phone is most of our orders, so this is the biggest win of all.
+      4. **One big screen** with the delivery apps (item above), their orders
+         pulled into the same data where possible.
+      5. **Smart timing + KDS**: learn how long orders really take, set the
+         website wait times automatically, sort the KDS by what to make first,
+         show current wait / how busy.
+      6. **Business insights**: sales per item, customer habits, what to
+         promote or drop, busy times.
+      7. **Inventory by the gram**: recipes per item (grams of cheese,
+         toppings, dough...), stock goes down with every order, weekly order
+         list made automatically, real food cost per item.
+      8. **Costs, margins, profit** per item / day / channel.
+      9. **Staff + scheduling**: clock in/out, who worked when, schedules
+         suggested from busy times, order speed by time and by staff pairing.
+      Before switching off Clover: find the lease end date and buyout cost
+      (call the number on the lease charge). Run both side by side until then.
+- [ ] **4G/LTE backup internet** (do this one soon, cheap and high value):
+      a router with a data SIM that takes over when the shop internet is slow
+      or down (~$100–$200 + a small data plan). Protects card payments,
+      website orders, the kitchen tablet and printers. Needed before the POS.
 - [ ] Text messages ("your order is ready / out for delivery").
 - [ ] Customer accounts, order history, one-tap reorder.
 - [ ] Edit the menu, prices and deals without code.
