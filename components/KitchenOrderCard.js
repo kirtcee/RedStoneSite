@@ -61,6 +61,8 @@ export function KitchenPrices({ order, className = "kp" }) {
   const fees = order.fees || {};
   const money = (c) => (c != null ? formatMoney(c) : "N/A");
   const pos = paysInPerson(order);
+  // pay at the door: the POS number is the food plus the delivery fee
+  const posWithFee = pos && fees.deliveryCents > 0 && order.subtotalCents != null;
   return (
     <div className={className}>
       {order.discountCents > 0 && (
@@ -70,8 +72,8 @@ export function KitchenPrices({ order, className = "kp" }) {
         </div>
       )}
       {order.subtotalCents != null && (
-        <div className={`kp-row${pos ? " kp-row--pos" : ""}`}>
-          <span>{pos ? "Subtotal (enter on POS)" : "Subtotal"}</span>
+        <div className={`kp-row${pos && !posWithFee ? " kp-row--pos" : ""}`}>
+          <span>{pos && !posWithFee ? "Subtotal (enter on POS)" : "Subtotal"}</span>
           <span>{money(order.subtotalCents)}</span>
         </div>
       )}
@@ -79,6 +81,12 @@ export function KitchenPrices({ order, className = "kp" }) {
         <div className="kp-row">
           <span>Delivery fee</span>
           <span>{money(fees.deliveryCents)}</span>
+        </div>
+      )}
+      {posWithFee && (
+        <div className="kp-row kp-row--pos">
+          <span>Subtotal + delivery (enter on POS)</span>
+          <span>{money(order.subtotalCents + fees.deliveryCents)}</span>
         </div>
       )}
       {fees.taxCents != null && (

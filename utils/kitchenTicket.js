@@ -125,11 +125,15 @@ export function ticketPng(order, id, { copy = null } = {}) {
   r.gap(4);
   if (order.discountCents > 0) r.pair("Deal savings", `-${formatMoney(order.discountCents)}`);
   // pays in store / at the door: the subtotal is what staff key into the POS
-  const posSubtotal = !order.paid && order.cardStatus !== "held";
+  // (pay at the door: food plus the delivery fee)
+  const inPerson = !order.paid && order.cardStatus !== "held";
+  const posWithFee = inPerson && fees.deliveryCents > 0 && order.subtotalCents != null;
+  const big = { bold: true, size: "lg" };
   if (order.subtotalCents != null) {
-    r.pair("Subtotal", formatMoney(order.subtotalCents), posSubtotal ? { bold: true, size: "lg" } : undefined);
+    r.pair("Subtotal", formatMoney(order.subtotalCents), inPerson && !posWithFee ? big : undefined);
   }
   if (fees.deliveryCents > 0) r.pair("Delivery fee", formatMoney(fees.deliveryCents));
+  if (posWithFee) r.pair("Subtotal + delivery", formatMoney(order.subtotalCents + fees.deliveryCents), big);
   if (fees.taxCents != null) r.pair("Tax", formatMoney(fees.taxCents));
   if (fees.tipCents > 0) r.pair("Tip", formatMoney(fees.tipCents));
   r.gap(4);
