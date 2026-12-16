@@ -700,43 +700,6 @@ export default function KitchenDashboard() {
               </button>
             </div>
           </form>
-          <style jsx>{`
-            .kc-ask-bg { display: flex; align-items: center; justify-content: center; }
-            .kc-ask {
-              width: min(440px, calc(100vw - 32px));
-              background: #fff;
-              border-radius: 18px;
-              padding: 22px;
-              font-family: var(--font-plain);
-              color: #111;
-              box-shadow: 0 20px 50px rgba(0, 0, 0, 0.3);
-            }
-            .kc-ask__title { font-size: 24px; font-weight: 800; }
-            .kc-ask__text { font-size: 17px; color: #444; margin: 8px 0 14px; }
-            .kc-ask__input {
-              width: 100%;
-              padding: 14px 16px;
-              font-size: 26px;
-              letter-spacing: 0.3em;
-              text-align: center;
-              border: 2px solid #ccc;
-              border-radius: 12px;
-            }
-            .kc-ask__wrong { color: #c62828; font-weight: 700; margin-top: 8px; font-size: 17px; }
-            .kc-ask__btns { display: flex; gap: 10px; margin-top: 16px; }
-            .kc-ask__btns button {
-              flex: 1;
-              padding: 14px;
-              border-radius: 999px;
-              font: inherit;
-              font-size: 18px;
-              font-weight: 700;
-              cursor: pointer;
-            }
-            .kc-ask__cancel { background: #fff; border: 2px solid #ccc; color: #111; }
-            .kc-ask__ok { background: #111; border: 2px solid #111; color: #fff; }
-            .kc-ask__ok:disabled { opacity: 0.4; cursor: default; }
-          `}</style>
         </div>
       )}
 
@@ -1207,6 +1170,41 @@ export default function KitchenDashboard() {
         :global(.kh-btn--ok) { background: #0b7a3b; }
         :global(.kh-btn--alert) { background: #c62828; }
         :global(.kh-btn--warn) { background: #a86b00; }
+            .kc-ask-bg { display: flex; align-items: center; justify-content: center; }
+        .kc-ask {
+          width: min(440px, calc(100vw - 32px));
+          background: #fff;
+          border-radius: 18px;
+          padding: 22px;
+          font-family: var(--font-plain);
+          color: #111;
+          box-shadow: 0 20px 50px rgba(0, 0, 0, 0.3);
+        }
+        .kc-ask__title { font-size: 24px; font-weight: 800; }
+        .kc-ask__text { font-size: 17px; color: #444; margin: 8px 0 14px; }
+        .kc-ask__input {
+          width: 100%;
+          padding: 14px 16px;
+          font-size: 26px;
+          letter-spacing: 0.3em;
+          text-align: center;
+          border: 2px solid #ccc;
+          border-radius: 12px;
+        }
+        .kc-ask__wrong { color: #c62828; font-weight: 700; margin-top: 8px; font-size: 17px; }
+        .kc-ask__btns { display: flex; gap: 10px; margin-top: 16px; }
+        .kc-ask__btns button {
+          flex: 1;
+          padding: 14px;
+          border-radius: 999px;
+          font: inherit;
+          font-size: 18px;
+          font-weight: 700;
+          cursor: pointer;
+        }
+        .kc-ask__cancel { background: #fff; border: 2px solid #ccc; color: #111; }
+        .kc-ask__ok { background: #111; border: 2px solid #111; color: #fff; }
+        .kc-ask__ok:disabled { opacity: 0.4; cursor: default; }
         .kh-drawer-bg {
           position: fixed;
           inset: 0;
