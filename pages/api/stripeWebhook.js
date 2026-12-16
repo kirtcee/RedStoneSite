@@ -45,11 +45,14 @@ export default async function handler(req, res) {
   } catch (e) {
     console.error("stripeWebhook: could not read the request", e?.message);
   }
+  let stripeError = "";
   for (const secret of secrets) {
     try {
       event = stripe.webhooks.constructEvent(raw, sig, secret);
       break;
-    } catch {}
+    } catch (e) {
+      stripeError = e?.message || String(e);
+    }
   }
   if (!event) {
     // Not really from Stripe, or the secret isn't this destination's. The
@@ -62,7 +65,9 @@ export default async function handler(req, res) {
     const msg =
       `Invalid signature. Saved STRIPE_WEBHOOK_SECRET: ${looks}. ` +
       `Request: ${raw.length} bytes received${declared != null ? ` of ${declared} sent` : ""}, ` +
-      `signature header ${sig ? "present" : "MISSING"}.`;
+      `signature header ${sig ? "present" : "MISSING"}. ` +
+      `Stripe library says: ${stripeError.slice(0, 160)} ` +
+      `Signature timestamp: ${String(sig || "").match(/t=(\d+)/)?.[1] || "none"}, server time: ${Math.floor(Date.now() / 1000)}.`;
     console.error("stripeWebhook:", msg);
     res.status(400).send(msg);
     return;
