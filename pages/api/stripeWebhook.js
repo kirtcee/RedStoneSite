@@ -23,27 +23,48 @@ export default async function handler(req, res) {
     res.status(405).end();
     return;
   }
-  // spaces or quotes pasted around the secret would break the check
-  const secret = String(process.env.STRIPE_WEBHOOK_SECRET || "").replace(/^[\s"']+|[\s"']+$/g, "");
-  if (!secret) {
+  // STRIPE_WEBHOOK_SECRET: the destination's signing secret (whsec_...).
+  // Several may be given, separated by commas (e.g. live and test). Spaces,
+  // line breaks and quotes from pasting are removed; a whsec_ never has any.
+  const secrets = String(process.env.STRIPE_WEBHOOK_SECRET || "")
+    .split(",")
+    .map((x) => x.replace(/[\s"']+/g, ""))
+    .filter(Boolean);
+  if (!secrets.length) {
     console.error("stripeWebhook: STRIPE_WEBHOOK_SECRET is not set");
     res.status(500).end();
     return;
   }
 
   let event;
+  let raw = Buffer.alloc(0);
+  const sig = req.headers["stripe-signature"];
+  const stripe = await getStripe();
   try {
-    const raw = await readRawBody(req);
-    event = (await getStripe()).webhooks.constructEvent(raw, req.headers["stripe-signature"], secret);
+    raw = await readRawBody(req);
   } catch (e) {
-    // Not really from Stripe, or STRIPE_WEBHOOK_SECRET isn't this
-    // destination's signing secret. Shown in Stripe's delivery log.
-    console.error("stripeWebhook: signature check failed", e?.message);
-    res
-      .status(400)
-      .send(
-        `Invalid signature. STRIPE_WEBHOOK_SECRET doesn't match this destination's signing secret (it ends in ...${secret.slice(-4)}).`
-      );
+    console.error("stripeWebhook: could not read the request", e?.message);
+  }
+  for (const secret of secrets) {
+    try {
+      event = stripe.webhooks.constructEvent(raw, sig, secret);
+      break;
+    } catch {}
+  }
+  if (!event) {
+    // Not really from Stripe, or the secret isn't this destination's. The
+    // reply shows in Stripe's delivery log, so it says enough to tell which:
+    // what the saved secret looks like, and whether the request arrived whole.
+    const declared = Number(req.headers["content-length"]) || null;
+    const looks = secrets
+      .map((x) => `${x.slice(0, 10)}...${x.slice(-4)} (${x.length} characters)`)
+      .join(", ");
+    const msg =
+      `Invalid signature. Saved STRIPE_WEBHOOK_SECRET: ${looks}. ` +
+      `Request: ${raw.length} bytes received${declared != null ? ` of ${declared} sent` : ""}, ` +
+      `signature header ${sig ? "present" : "MISSING"}.`;
+    console.error("stripeWebhook:", msg);
+    res.status(400).send(msg);
     return;
   }
 
