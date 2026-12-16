@@ -224,6 +224,35 @@ export default function KitchenDashboard() {
     return () => clearTimeout(t);
   }, [toast]);
   const [showMenu, setShowMenu] = useState(false); // ☰ menu
+
+  // "Close for the Day" (☰ menu): a full-screen "Closed" page with no sounds
+  // or connection alarms, so the tablet can be switched off for the night.
+  // Remembered on the tablet, so after switching back on it still shows
+  // "Closed" until someone taps the screen. The code only guards against a
+  // mis-tap during the day; it isn't security (staff login is).
+  const CLOSE_CODE = "4505";
+  const CLOSED_KEY = "rs_kitchen_closed";
+  const [closedForDay, setClosedForDay] = useState(false);
+  const [closeAsk, setCloseAsk] = useState(null); // null, or { code, wrong }
+  useEffect(() => {
+    try {
+      if (localStorage.getItem(CLOSED_KEY)) setClosedForDay(true);
+    } catch {}
+  }, []);
+  const closeForDay = () => {
+    try {
+      localStorage.setItem(CLOSED_KEY, String(Date.now()));
+    } catch {}
+    setCloseAsk(null);
+    setClosedForDay(true);
+  };
+  const openForDay = () => {
+    try {
+      localStorage.removeItem(CLOSED_KEY);
+    } catch {}
+    setClosedForDay(false);
+    enableAlerts(); // the tap counts as turning the order sound on
+  };
   const [showWait, setShowWait] = useState(false); // wait-times pop-up
 
   useEffect(() => {
@@ -431,7 +460,7 @@ export default function KitchenDashboard() {
 
   // The tone plays non-stop while any order is waiting to be accepted.
   const unacceptedCount = orders.filter((o) => !o.acceptedAt && !completing[o.id]).length;
-  const ringing = unacceptedCount > 0 && alertsEnabled;
+  const ringing = unacceptedCount > 0 && alertsEnabled && !closedForDay;
   useEffect(() => {
     if (!ringing) return undefined;
     return startRing(audioCtxRef.current);
@@ -539,6 +568,47 @@ export default function KitchenDashboard() {
     );
   }
 
+  if (closedForDay) {
+    return (
+      <div className="kitchen kitchen--glass">
+        <button type="button" className="kc-closed" onClick={openForDay}>
+          <span className="kc-closed__title">Closed for the day</span>
+          <span className="kc-closed__sub">You can turn the tablet off now.</span>
+          <span className="kc-closed__tap">Tap anywhere to open the kitchen screen</span>
+        </button>
+        <style jsx>{`
+          .kc-closed {
+            position: fixed;
+            inset: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 18px;
+            border: 0;
+            background: #111;
+            color: #fff;
+            font-family: var(--font-plain);
+            text-align: center;
+            cursor: pointer;
+            padding: 24px;
+          }
+          .kc-closed__title { font-size: 44px; font-weight: 800; }
+          .kc-closed__sub { font-size: 22px; color: #bbb; }
+          .kc-closed__tap {
+            margin-top: 24px;
+            padding: 16px 28px;
+            border-radius: 999px;
+            background: #fff;
+            color: #111;
+            font-size: 22px;
+            font-weight: 700;
+          }
+        `}</style>
+      </div>
+    );
+  }
+
   return (
     <div className="kitchen kitchen--glass">
       <header className="kitchen-header">
@@ -584,10 +654,89 @@ export default function KitchenDashboard() {
             <button type="button" onClick={() => { setShowMenu(false); router.push("/stats"); }}>
               Stats
             </button>
+            <button type="button" onClick={() => { setShowMenu(false); setCloseAsk({ code: "", wrong: false }); }}>
+              Close for the Day
+            </button>
             <button type="button" className="kh-drawer__close" onClick={() => setShowMenu(false)}>
               Close
             </button>
           </nav>
+        </div>
+      )}
+
+      {/* Close for the Day: asks for the code first */}
+      {closeAsk && (
+        <div className="kh-drawer-bg kc-ask-bg" onClick={() => setCloseAsk(null)}>
+          <form
+            className="kc-ask"
+            onClick={(e) => e.stopPropagation()}
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (closeAsk.code === CLOSE_CODE) closeForDay();
+              else setCloseAsk({ code: "", wrong: true });
+            }}
+          >
+            <div className="kc-ask__title">Close for the Day?</div>
+            <p className="kc-ask__text">
+              The screen goes to "Closed" with no sounds, so the tablet can be turned off. Enter the code to close.
+            </p>
+            <input
+              className="kc-ask__input"
+              type="password"
+              inputMode="numeric"
+              autoComplete="off"
+              autoFocus
+              placeholder="Code"
+              value={closeAsk.code}
+              onChange={(e) => setCloseAsk({ code: e.target.value.replace(/\D/g, "").slice(0, 8), wrong: false })}
+            />
+            {closeAsk.wrong && <div className="kc-ask__wrong">Wrong code. Try again.</div>}
+            <div className="kc-ask__btns">
+              <button type="button" className="kc-ask__cancel" onClick={() => setCloseAsk(null)}>
+                Cancel
+              </button>
+              <button type="submit" className="kc-ask__ok" disabled={!closeAsk.code}>
+                Close for the Day
+              </button>
+            </div>
+          </form>
+          <style jsx>{`
+            .kc-ask-bg { display: flex; align-items: center; justify-content: center; }
+            .kc-ask {
+              width: min(440px, calc(100vw - 32px));
+              background: #fff;
+              border-radius: 18px;
+              padding: 22px;
+              font-family: var(--font-plain);
+              color: #111;
+              box-shadow: 0 20px 50px rgba(0, 0, 0, 0.3);
+            }
+            .kc-ask__title { font-size: 24px; font-weight: 800; }
+            .kc-ask__text { font-size: 17px; color: #444; margin: 8px 0 14px; }
+            .kc-ask__input {
+              width: 100%;
+              padding: 14px 16px;
+              font-size: 26px;
+              letter-spacing: 0.3em;
+              text-align: center;
+              border: 2px solid #ccc;
+              border-radius: 12px;
+            }
+            .kc-ask__wrong { color: #c62828; font-weight: 700; margin-top: 8px; font-size: 17px; }
+            .kc-ask__btns { display: flex; gap: 10px; margin-top: 16px; }
+            .kc-ask__btns button {
+              flex: 1;
+              padding: 14px;
+              border-radius: 999px;
+              font: inherit;
+              font-size: 18px;
+              font-weight: 700;
+              cursor: pointer;
+            }
+            .kc-ask__cancel { background: #fff; border: 2px solid #ccc; color: #111; }
+            .kc-ask__ok { background: #111; border: 2px solid #111; color: #fff; }
+            .kc-ask__ok:disabled { opacity: 0.4; cursor: default; }
+          `}</style>
         </div>
       )}
 
