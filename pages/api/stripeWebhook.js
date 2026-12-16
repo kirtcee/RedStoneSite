@@ -54,6 +54,21 @@ export default async function handler(req, res) {
       stripeError = e?.message || String(e);
     }
   }
+  // Stripe's newer "thin" notifications (e.g. the v2.core.event_destination.ping
+  // that the Ping button sends) are signed the same way but must be checked
+  // with parseEventNotification. None of them is an order, so once the
+  // signature checks out, just say thanks.
+  if (!event && /thin event/i.test(stripeError)) {
+    for (const secret of secrets) {
+      try {
+        const note = stripe.parseEventNotification(raw, sig, secret);
+        res.status(200).json({ received: true, type: note?.type || "thin" });
+        return;
+      } catch (e) {
+        stripeError = e?.message || String(e);
+      }
+    }
+  }
   if (!event) {
     // Not really from Stripe, or the secret isn't this destination's. The
     // reply shows in Stripe's delivery log, so it says enough to tell which:
