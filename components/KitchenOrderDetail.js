@@ -11,6 +11,7 @@
 //           Mark picked up / Out for delivery
 // It follows the live order, so after Accept it turns blue (In progress)
 // and stays open until X.
+import { deliveryCheckText } from "../utils/orderRules";
 import { formatMoney } from "./Pricing";
 import { kitchenItemLines } from "./KitchenItem";
 import KitchenCancelOrder from "./KitchenCancelOrder";
@@ -157,6 +158,7 @@ export default function KitchenOrderDetail({
                     {order.delivery.minutes} min drive{order.delivery.km ? `, ${order.delivery.km} km` : ""}
                   </div>
                 )}
+                {deliveryCheckText(order) && <div className="kd-addr-check">{deliveryCheckText(order)}</div>}
               </>
             )}
           </div>
@@ -307,6 +309,7 @@ export default function KitchenOrderDetail({
         .kd-label--gap { margin-top: 14px; }
         .kd-cust { margin: 2px 0 10px; font-size: 21px; font-weight: 800; }
         .kd-addr { font-size: 18px; font-weight: 700; }
+        .kd-addr-check { margin-top: 8px; padding: 8px 10px; border-radius: 8px; background: #fff3c4; color: #6b4a00; font-size: 18px; font-weight: 700; }
         .kd-pill {
           display: inline-flex;
           align-items: center;

@@ -13,7 +13,7 @@
 import { formatMoney } from "./Pricing";
 import { kitchenItemLines } from "./KitchenItem";
 import KitchenCancelOrder from "./KitchenCancelOrder";
-import { paymentLineFor } from "../utils/orderRules";
+import { paymentLineFor, deliveryCheckText } from "../utils/orderRules";
 import { TIME_STEP, acceptReadyMs, clockFor } from "../utils/orderTiming";
 import { clockText, addressText } from "../utils/orderText";
 
@@ -277,6 +277,7 @@ export default function KitchenOrderCard({
                     {order.delivery.minutes} min drive{order.delivery.km ? `, ${order.delivery.km} km` : ""}
                   </span>
                 )}
+                {deliveryCheckText(order) && <span className="kc-addr-check">{"\n"}{deliveryCheckText(order)}</span>}
               </span>
             </div>
           )}
@@ -451,6 +452,7 @@ export default function KitchenOrderCard({
         .kc-fact { display: flex; align-items: flex-start; gap: 12px; white-space: pre-line; }
         .kc-fact :global(svg) { flex: 0 0 auto; margin-top: -1px; }
         .kc-muted { color: #6b6b6b; font-weight: 500; }
+        .kc-addr-check { color: #8a5a00; font-weight: 800; }
         .kc-note {
           margin: 12px 18px 0;
           padding: 10px 12px;

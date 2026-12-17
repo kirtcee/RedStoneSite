@@ -216,7 +216,7 @@ export function buildOrder(body, { uid, paymentMethod, deliveryQuote = null, wai
     if (!deliveryQuote?.ok) return fail(400, "delivery_quote_failed");
     if (deliveryQuote.tooFar) return fail(400, "delivery_too_far");
     deliveryCents = deliveryQuote.feeCents;
-    deliveryInfo = { minutes: deliveryQuote.minutes, km: deliveryQuote.km };
+    deliveryInfo = { minutes: deliveryQuote.minutes, km: deliveryQuote.km, ...(deliveryQuote.check ? { check: deliveryQuote.check } : {}) };
   }
   const taxCents = taxOn(subtotalCents + deliveryCents); // tax on food, drinks and delivery
 

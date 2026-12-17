@@ -95,3 +95,14 @@ export function cleanNote(text, max = NOTE_MAX) {
 export const PAY_LATER_MAX_CENTS = 7000; // orders over $70.00 must be paid online
 export const MAX_OPEN_PAY_LATER = 2; // unfinished pay-in-person orders per phone number
 export const payLaterAllowed = (totalCents) => (Number(totalCents) || 0) <= PAY_LATER_MAX_CENTS;
+
+// Kitchen warning when the delivery fee had to be worked out from the
+// postal code (utils/deliveryQuote.js), or "" when the address was fine.
+export function deliveryCheckText(order) {
+  const c = order?.delivery?.check;
+  if (c === "street_postal_mismatch")
+    return "Check this address with the customer. The street and postal code point to different places, so the fee is based on the postal code.";
+  if (c === "street_not_found")
+    return "Check this address with the customer. Google couldn't find the street, so the fee is based on the postal code.";
+  return "";
+}

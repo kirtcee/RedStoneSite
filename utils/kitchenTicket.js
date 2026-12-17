@@ -11,7 +11,7 @@
 import { Receipt, wrapText } from "./receiptImage";
 import { kitchenItemLines } from "../components/KitchenItem";
 import { formatMoney } from "../components/Pricing";
-import { paymentLineFor } from "./orderRules";
+import { paymentLineFor, deliveryCheckText } from "./orderRules";
 import { orderRef, clockText, formatScheduleText, addressText } from "./orderText";
 
 const clockNow = () =>
@@ -90,6 +90,7 @@ export function ticketPng(order, id, { copy = null } = {}) {
     if (order.delivery?.minutes != null) {
       r.text(`${order.delivery.minutes} min drive${order.delivery.km ? `, ${order.delivery.km} km` : ""}`, { size: "sm" });
     }
+    if (deliveryCheckText(order)) r.wrap(deliveryCheckText(order), { bold: true });
     r.gap(8);
   }
   field(r, "Order Number", `#${f.ref}`);
