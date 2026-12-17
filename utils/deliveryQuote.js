@@ -16,7 +16,12 @@ const CACHE_MS = 24 * 60 * 60 * 1000;
 export function addressText(addr) {
   if (!addr || typeof addr !== "object") return "";
   const clean = (v) => String(v || "").trim().slice(0, 120);
-  const parts = [clean(addr.street), clean(addr.city), [clean(addr.province), clean(addr.postal)].filter(Boolean).join(" ")];
+  // "3EAST 37TH ST" -> "3 EAST 37TH ST": a house number typed against the
+  // street name makes Google guess somewhere else on the street (a real
+  // order got 10 min / 5.6 km for a 3 min drive). Unit letters like "12A"
+  // or "45B" are left alone (only 3+ letters are split off).
+  const street = clean(addr.street).replace(/^(\d+)([A-Za-z]{3,})\b/, "$1 $2");
+  const parts = [street, clean(addr.city), [clean(addr.province), clean(addr.postal)].filter(Boolean).join(" ")];
   if (!clean(addr.street) || !clean(addr.city)) return "";
   return `${parts.filter(Boolean).join(", ")}, Canada`;
 }
