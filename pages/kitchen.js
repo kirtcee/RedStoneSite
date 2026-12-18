@@ -52,6 +52,26 @@ function formatScheduled(order) {
   );
 }
 
+// An error whose message is already written for staff (shown as is).
+class QuietError extends Error {}
+
+// What to tell staff when Accept fails, from the server's reason code
+// (pages/api/acceptOrder.js, utils/stripeServer.js captureCardOrder).
+function acceptFailText(reason) {
+  const r = String(reason || "");
+  if (r === "card_canceled" || r === "card_requires_payment_method")
+    return "The card payment was cancelled by the bank or expired.\nCall the customer to pay another way (in store or at the door).\n\n(" + r + ")";
+  if (r.startsWith("card_"))
+    return "The card payment isn't ready to take yet.\nWait 30 seconds and tap Accept again.\nThe card was NOT declined.\n\n(" + r + ")";
+  if (r.startsWith("capture_failed"))
+    return "Couldn't reach Stripe to take the payment.\nWait a few seconds and tap Accept again.\nThe card was NOT declined; don't call the customer about payment.\n\n(" + r + ")";
+  if (r === "timeout" || r === "network" || /^HTTP 5\d\d/.test(r) || r.startsWith("server_error"))
+    return "The connection was slow, so the screen stopped waiting.\nThe order may still accept by itself: wait 10 seconds.\nIf it doesn't, tap Accept again (the card is never charged twice).\nThe card was NOT declined.\n\n(" + r + ")";
+  if (r === "order_cancelled") return "This order was cancelled.";
+  if (r === "staff_only" || /^HTTP 40[13]/.test(r)) return "The kitchen screen isn't signed in. Sign in again and retry.\n\n(" + r + ")";
+  return "Couldn't accept the order. Tap Accept again.\nIf it keeps failing, call the owner.\n\n(" + (r || "unknown") + ")";
+}
+
 export default function KitchenDashboard() {
   const router = useRouter();
   const [orders, setOrders] = useState([]);
@@ -126,13 +146,20 @@ export default function KitchenDashboard() {
   // on a card order and emails the customer.
   const [adjusts, setAdjusts] = useState({}); // order id -> minutes added before Accept
   const [busy, setBusy] = useState({}); // order id -> true while a request runs
-  const staffPost = async (url, body) => {
+  // timeoutMs: give up waiting (the server may still finish the job)
+  const staffPost = async (url, body, timeoutMs = 0) => {
     const idToken = await auth.currentUser?.getIdToken();
-    const res = await fetch(url, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ idToken, ...body }),
-    });
+    let res;
+    try {
+      res = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ idToken, ...body }),
+        ...(timeoutMs && typeof AbortSignal.timeout === "function" ? { signal: AbortSignal.timeout(timeoutMs) } : {}),
+      });
+    } catch (e) {
+      throw new Error(e?.name === "TimeoutError" || e?.name === "AbortError" ? "timeout" : "network");
+    }
     const data = await res.json().catch(() => ({}));
     if (!res.ok || !data.ok) throw new Error(data.reason || `HTTP ${res.status}`);
     return data;
@@ -144,7 +171,7 @@ export default function KitchenDashboard() {
       await job();
     } catch (err) {
       console.error(failText, err);
-      alert(`${failText}\n${err.message}`);
+      alert(err instanceof QuietError ? err.message : `${failText}\n${err.message}`);
     } finally {
       setBusy((b) => {
         const next = { ...b };
@@ -184,8 +211,17 @@ export default function KitchenDashboard() {
   const acceptOrder = (id) =>
     runFor(
       id,
-      () => staffPost("/api/acceptOrder", { orderId: id, adjust: adjusts[id] || 0 }).then(pokeAppPrinter),
-      "Couldn't accept the order. If it was paid by card, the card may have been declined; call the customer."
+      async () => {
+        try {
+          await staffPost("/api/acceptOrder", { orderId: id, adjust: adjusts[id] || 0 }, 30000);
+          pokeAppPrinter();
+        } catch (err) {
+          // A clear message for each kind of problem (the server's reason
+          // is in err.message), so staff only call about real declines.
+          throw new QuietError(acceptFailText(err.message));
+        }
+      },
+      ""
     );
   const moveOrderTime = (id, step) =>
     runFor(id, () => staffPost("/api/updateOrderTime", { orderId: id, delta: step }), "Couldn't change the time. Check the connection and try again.");

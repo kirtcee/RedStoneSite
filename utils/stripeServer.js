@@ -32,7 +32,10 @@ export async function getStripe() {
   if (!key) throw new Error("STRIPE_SECRET_KEY is not set (Vercel env vars / .env.local).");
   if (!stripeClient) {
     const { default: Stripe } = await import("stripe");
-    stripeClient = new Stripe(key);
+    // Don't wait 80 s (the default) on a slow Stripe: the kitchen's Accept
+    // would give up first and look like a declined card. Retries are safe:
+    // the capture call uses an idempotency key, so money is taken once.
+    stripeClient = new Stripe(key, { timeout: 12000, maxNetworkRetries: 2 });
   }
   return stripeClient;
 }
