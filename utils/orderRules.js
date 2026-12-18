@@ -106,3 +106,40 @@ export function deliveryCheckText(order) {
     return "Check this address with the customer. Google couldn't find the street, so the fee is based on the postal code.";
   return "";
 }
+
+// ---- Delivery address types (the address form in ServiceSelector.js) ----
+// For each type: the unit field's label (and its short form on tickets),
+// whether it's required, an optional "place" name field, and whether to
+// ask for a buzzer code. Every type also gets "Delivery instructions".
+export const ADDRESS_TYPES = {
+  House: { unit: "Unit # (if any)", unitShort: "Unit" },
+  Apartment: { unit: "Apartment #", unitShort: "Apt", unitRequired: true, buzzer: true },
+  Business: { place: "Business Name", unit: "Suite/Unit #", unitShort: "Unit", buzzer: true },
+  "Campus/Base": { place: "Building Name", unit: "Room #", unitShort: "Room" },
+  Hotel: { place: "Hotel Name", unit: "Room #", unitShort: "Room" },
+  Dormitory: { place: "Residence Name", unit: "Room #", unitShort: "Room" },
+  Other: { place: "Place Name", unit: "Unit #", unitShort: "Unit" },
+};
+export const addressTypeInfo = (t) => ADDRESS_TYPES[t] || ADDRESS_TYPES.Other;
+
+// The delivery address with only the fields we use, as short plain text
+// (the server stores this, never what the browser sent as is).
+export function cleanDeliveryAddress(a) {
+  if (!a || typeof a !== "object") return null;
+  const t = (v, n) => cleanNote(v, n).replace(/\s+/g, " ");
+  const type = ADDRESS_TYPES[a.addressType] ? a.addressType : "House";
+  const info = ADDRESS_TYPES[type];
+  const out = {
+    addressType: type,
+    street: t(a.street, 120),
+    suite: t(a.suite, 20),
+    city: t(a.city, 60),
+    province: t(a.province, 30),
+    postal: t(a.postal, 10),
+  };
+  if (info.place) out.placeName = t(a.placeName, 60);
+  if (info.buzzer) out.buzzer = t(a.buzzer, 20);
+  out.instructions = t(a.instructions, 200);
+  for (const k of Object.keys(out)) if (!out[k]) delete out[k];
+  return out;
+}

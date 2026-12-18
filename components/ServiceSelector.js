@@ -1,4 +1,5 @@
 // components/ServiceSelector.js
+import { ADDRESS_TYPES, addressTypeInfo } from "../utils/orderRules";
 import React, { useEffect, useRef, useState } from "react";
 import { useCart } from "./CartSystem";
 import { fetchDeliveryQuote } from "../utils/saveOrder";
@@ -17,15 +18,7 @@ const STORE_LNG = envCoord(process.env.NEXT_PUBLIC_STORE_LNG, -79.8711);
 // Canonical store address (geocoded at runtime)
 const STORE_ADDRESS = "576 Concession Street, Hamilton, Ontario";
 
-const addressTypes = [
-  "House",
-  "Apartment",
-  "Business",
-  "Campus/Base",
-  "Hotel",
-  "Dormitory",
-  "Other",
-];
+const addressTypes = Object.keys(ADDRESS_TYPES);
 
 // Custom service-method icons. Single solid shape filled with
 // currentColor, so they take the button's text color (white). The viewBoxes
@@ -292,6 +285,9 @@ export default function ServiceSelector({ onConfirmed, initialChoice = null, com
   const [addrType, setAddrType] = useState("House");
   const [street, setStreet] = useState("");
   const [suite, setSuite] = useState("");
+  const [buzzer, setBuzzer] = useState("");
+  const [placeName, setPlaceName] = useState("");
+  const [instructions, setInstructions] = useState("");
   const [city, setCity] = useState("");
   const [province, setProvince] = useState("ON"); // captured from Places silently
   const [postal, setPostal] = useState("");
@@ -459,11 +455,24 @@ export default function ServiceSelector({ onConfirmed, initialChoice = null, com
     });
   }, [storeLatLng]);
 
-  const canSubmitDelivery = street.trim() && city.trim() && postal.trim();
+  const typeInfo = addressTypeInfo(addrType);
+  const canSubmitDelivery =
+    street.trim() && city.trim() && postal.trim() && (!typeInfo.unitRequired || suite.trim());
   const [manual, setManual] = useState(false);
   const showFields = manual || !!(street || city || postal);
 
-  const addressPayload = () => ({ addressType: addrType, street, suite, city, province, postal });
+  // only the extra fields this address type asks for
+  const addressPayload = () => ({
+    addressType: addrType,
+    street,
+    suite,
+    city,
+    province,
+    postal,
+    ...(typeInfo.place && placeName.trim() ? { placeName } : {}),
+    ...(typeInfo.buzzer && buzzer.trim() ? { buzzer } : {}),
+    ...(instructions.trim() ? { instructions } : {}),
+  });
 
   // One tap: check the address (drive time, utils/orderRules.js) and, if we
   // deliver there, done. The address is already on screen in the fields, so
@@ -484,6 +493,7 @@ export default function ServiceSelector({ onConfirmed, initialChoice = null, com
   const deliverHere = async ({ fields = null, asIs = false } = {}) => {
     const payload = fields ? { ...addressPayload(), ...fields } : addressPayload();
     if (!payload.street?.trim() || !payload.city?.trim() || !payload.postal?.trim() || checking) return;
+    if (typeInfo.unitRequired && !String(payload.suite || "").trim()) return;
     setChecking(true);
     setTooFar(false);
     let q = null;
@@ -661,6 +671,18 @@ export default function ServiceSelector({ onConfirmed, initialChoice = null, com
                   </select>
                 </div>
 
+                {typeInfo.place && (
+                  <div className="formRow">
+                    <label className="lab">{typeInfo.place}:</label>
+                    <input
+                      className="textInput"
+                      value={placeName}
+                      maxLength={60}
+                      onChange={(e) => setPlaceName(e.target.value)}
+                    />
+                  </div>
+                )}
+
                 <div className="formRow">
                   <label className="lab req">* Street Address:</label>
                   <input
@@ -675,16 +697,33 @@ export default function ServiceSelector({ onConfirmed, initialChoice = null, com
                 </div>
 
                 <div className="formRow">
-                  <label className="lab">Suite/Apt #:</label>
+                  <label className={`lab${typeInfo.unitRequired ? " req" : ""}`}>
+                    {typeInfo.unitRequired ? "* " : ""}
+                    {typeInfo.unit}:
+                  </label>
                   <input
                     className="textInput"
                     value={suite}
+                    maxLength={20}
                     onChange={(e) => {
                       addrTouchedRef.current = true;
                       setSuite(e.target.value);
                     }}
                   />
                 </div>
+
+                {typeInfo.buzzer && (
+                  <div className="formRow">
+                    <label className="lab">Buzzer Code:</label>
+                    <input
+                      className="textInput"
+                      value={buzzer}
+                      maxLength={20}
+                      placeholder="Leave blank if none"
+                      onChange={(e) => setBuzzer(e.target.value)}
+                    />
+                  </div>
+                )}
 
                 <div className="formRow">
                   <label className="lab req">* City:</label>
@@ -707,6 +746,17 @@ export default function ServiceSelector({ onConfirmed, initialChoice = null, com
                       addrTouchedRef.current = true;
                       setPostal(e.target.value);
                     }}
+                  />
+                </div>
+
+                <div className="formRow">
+                  <label className="lab">Delivery Instructions:</label>
+                  <input
+                    className="textInput"
+                    value={instructions}
+                    maxLength={200}
+                    placeholder="e.g. Side door, ring the bell"
+                    onChange={(e) => setInstructions(e.target.value)}
                   />
                 </div>
 

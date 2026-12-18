@@ -15,7 +15,7 @@ import { kitchenItemLines } from "./KitchenItem";
 import KitchenCancelOrder from "./KitchenCancelOrder";
 import { paymentLineFor, deliveryCheckText } from "../utils/orderRules";
 import { TIME_STEP, acceptReadyMs, clockFor } from "../utils/orderTiming";
-import { clockText, addressText } from "../utils/orderText";
+import { clockText, addressText, addressDetailLines } from "../utils/orderText";
 
 // 45 -> "45m", 75 -> "1h 15m", 1500 -> "1d 1h"
 export function shortMinutes(total) {
@@ -271,6 +271,9 @@ export default function KitchenOrderCard({
               <Icon name="pin" />
               <span>
                 {addrText || "N/A"}
+                {isDelivery && addressDetailLines(order.deliveryAddress).length > 0 && (
+                  <span className="kc-addr-extra">{"\n"}{addressDetailLines(order.deliveryAddress).join("\n")}</span>
+                )}
                 {order.delivery?.minutes != null && (
                   <span className="kc-muted">
                     {"\n"}
@@ -453,6 +456,7 @@ export default function KitchenOrderCard({
         .kc-fact :global(svg) { flex: 0 0 auto; margin-top: -1px; }
         .kc-muted { color: #6b6b6b; font-weight: 500; }
         .kc-addr-check { color: #8a5a00; font-weight: 800; }
+        .kc-addr-extra { font-weight: 800; }
         .kc-note {
           margin: 12px 18px 0;
           padding: 10px 12px;

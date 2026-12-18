@@ -21,7 +21,7 @@
 import { formatMoney, priceLineItem } from "../components/Pricing";
 import { comboItemLabel } from "./comboCatalog";
 import { STORE_ADDRESS, STORE_PHONE, TAX_RATE } from "./orderRules";
-import { getNameAndSubtitle, orderRef, formatScheduleText, clockText, addressText } from "./orderText";
+import { getNameAndSubtitle, orderRef, formatScheduleText, clockText, addressText, addressDetailLines } from "./orderText";
 
 const RESEND_URL = "https://api.resend.com/emails";
 const SEND_TIMEOUT_MS = 6000;
@@ -100,7 +100,9 @@ function emailFacts(order, id) {
     whenLabel: isLater ? "Scheduled for" : isDelivery ? "Estimated delivery" : "Estimated ready time",
     when: when ? (isLater ? when : `Today at ${when}`) : "As soon as possible",
     placeLabel: isDelivery ? "Delivering to" : "Pick up at",
-    place: isDelivery ? addressText(order.deliveryAddress) || "Not provided" : STORE_ADDRESS,
+    place: isDelivery
+      ? [addressText(order.deliveryAddress) || "Not provided", ...addressDetailLines(order.deliveryAddress)].join("\n")
+      : STORE_ADDRESS,
     orderNote: order.orderNote || "",
     payNote: paidOnline
       ? `Paid on ${today}${brand && last4 ? ` with ${brand} ending ${last4}` : " by card"}`

@@ -17,7 +17,7 @@ import { kitchenItemLines } from "./KitchenItem";
 import KitchenCancelOrder from "./KitchenCancelOrder";
 import { orderView, HEAD_COLORS, Icon, Detail, KitchenPrices } from "./KitchenOrderCard";
 import { TIME_STEP, clockFor } from "../utils/orderTiming";
-import { clockText, orderRef } from "../utils/orderText";
+import { clockText, orderRef, addressDetailLines } from "../utils/orderText";
 
 export default function KitchenOrderDetail({
   order,
@@ -153,6 +153,9 @@ export default function KitchenOrderDetail({
               <>
                 <div className="kd-label kd-label--gap">Address</div>
                 <div className="kd-addr">{v.addrText || "N/A"}</div>
+                {addressDetailLines(order.deliveryAddress).map((l) => (
+                  <div key={l} className="kd-addr">{l}</div>
+                ))}
                 {order.delivery?.minutes != null && (
                   <div className="kd-muted">
                     {order.delivery.minutes} min drive{order.delivery.km ? `, ${order.delivery.km} km` : ""}

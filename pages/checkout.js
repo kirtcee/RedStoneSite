@@ -1,4 +1,5 @@
 // pages/checkout.js
+import { addressText, addressDetailLines } from "../utils/orderText";
 import React, { useEffect, useRef, useState } from "react";
 
 // The checkout details (name, phone, email, payment choice) are kept in
@@ -100,10 +101,7 @@ function couponNameFor(cart, item) {
 
 function formatAddress(addr) {
   if (!addr) return "Enter address";
-  const { street, suite, city, postal } = addr;
-  return [street, suite ? `Unit ${suite}` : "", city, postal]
-    .filter(Boolean)
-    .join(", ");
+  return addressText(addr);
 }
 
 // Options under an item name (toppings, combo parts, etc.)
@@ -501,6 +499,12 @@ export default function CheckoutPage() {
           ) : service === "delivery" ? (
             <>
               <strong>Delivery</strong> to <strong>{formatAddress(deliveryAddress)}</strong>
+              {addressDetailLines(deliveryAddress).map((l) => (
+                <span key={l}>
+                  <br />
+                  {l}
+                </span>
+              ))}
               <br />
               {scheduleText ? (
                 <>Your order will be delivered <strong>{scheduleText}</strong>.</>

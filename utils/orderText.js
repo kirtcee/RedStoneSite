@@ -4,6 +4,7 @@
 // confirmation page and the confirmation email (utils/orderEmail.js), so
 // both describe items, times and addresses the same way. Safe to use in the
 // browser and on the server.
+import { addressTypeInfo } from "./orderRules";
 import { describePizzaFull, describeByoPizzaTitle, namedPizzaTitle } from "../components/Pricing";
 import { comboNameFor } from "./comboCatalog";
 import { formatClock, STORE_TZ } from "./storeHours";
@@ -40,7 +41,20 @@ export function clockText(t) {
 export function addressText(addr) {
   if (!addr) return "";
   if (typeof addr === "string") return addr;
-  return [addr.street, addr.suite ? `Unit ${addr.suite}` : "", addr.city, addr.postal].filter(Boolean).join(", ");
+  const unit = addr.suite ? `${addressTypeInfo(addr.addressType).unitShort || "Unit"} ${addr.suite}` : "";
+  return [addr.street, unit, addr.city, addr.postal].filter(Boolean).join(", ");
+}
+
+// The extra delivery details for the driver, one per line:
+// ["Hotel name: Sheraton", "Buzzer: 1234", "Instructions: Side door"]
+export function addressDetailLines(addr) {
+  if (!addr || typeof addr !== "object") return [];
+  const info = addressTypeInfo(addr.addressType);
+  return [
+    addr.placeName ? `${info.place || "Place Name"}: ${addr.placeName}` : "",
+    addr.buzzer ? `Buzzer: ${addr.buzzer}` : "",
+    addr.instructions ? `Instructions: ${addr.instructions}` : "",
+  ].filter(Boolean);
 }
 
 // { name, subtitle } for one order line
