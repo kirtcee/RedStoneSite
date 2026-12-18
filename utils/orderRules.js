@@ -113,7 +113,8 @@ export function deliveryCheckText(order) {
 // ask for a buzzer code. Every type also gets "Delivery instructions".
 export const ADDRESS_TYPES = {
   House: { unit: "Unit # (if any)", unitShort: "Unit" },
-  Apartment: { unit: "Apartment #", unitShort: "Apt", unitRequired: true, buzzer: true },
+  // apartment # not required: some customers meet the driver in the lobby
+  Apartment: { unit: "Apartment #", unitShort: "Apt", buzzer: true },
   Business: { place: "Business Name", unit: "Suite/Unit #", unitShort: "Unit", buzzer: true },
   "Campus/Base": { place: "Building Name", unit: "Room #", unitShort: "Room" },
   Hotel: { place: "Hotel Name", unit: "Room #", unitShort: "Room" },

@@ -496,6 +496,7 @@ export default function ServiceSelector({ onConfirmed, initialChoice = null, com
     if (typeInfo.unitRequired && !String(payload.suite || "").trim()) return;
     setChecking(true);
     setTooFar(false);
+    setAddrUpdated(false);
     let q = null;
     try {
       q = await fetchDeliveryQuote(payload);
@@ -520,6 +521,9 @@ export default function ServiceSelector({ onConfirmed, initialChoice = null, com
     onConfirmed?.();
   };
 
+  // Fill the form with the suggestion and let the customer look it over;
+  // they tap Deliver Here themselves.
+  const [addrUpdated, setAddrUpdated] = useState(false);
   const pickSuggestion = async (sug) => {
     setChecking(true);
     const f = await suggestionFields(sug);
@@ -532,7 +536,8 @@ export default function ServiceSelector({ onConfirmed, initialChoice = null, com
     setCity(f.city);
     setProvince(f.province);
     setPostal(f.postal);
-    deliverHere({ fields: f, asIs: true });
+    setAddrCheck(null);
+    setAddrUpdated(true);
   };
 
   const editAddress = () => {
@@ -773,6 +778,11 @@ export default function ServiceSelector({ onConfirmed, initialChoice = null, com
                     {checking ? "CHECKING ADDRESS..." : "DELIVER HERE"}
                   </button>
                 </div>
+                {addrUpdated && !addrCheck && (
+                  <div className="addrUpdated" role="status">
+                    Address updated. Check it above, then tap Deliver Here.
+                  </div>
+                )}
                 {addrCheck && (
                   <div className="addrCheck" role="alert">
                     <div className="addrCheck__title">Is this address right?</div>
@@ -967,6 +977,15 @@ export default function ServiceSelector({ onConfirmed, initialChoice = null, com
           font-size: var(--fs-base);
           font-weight: var(--w-medium);
           color: var(--text-brown);
+        }
+        .addrUpdated {
+          margin-top: 10px;
+          padding: 10px 12px;
+          border-left: 5px solid #5a8a3a;
+          background: #f2f8ec;
+          color: var(--text-brown);
+          font-size: 18px;
+          font-weight: var(--w-semibold);
         }
         .addrCheck {
           margin-top: 10px;
