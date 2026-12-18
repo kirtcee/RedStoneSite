@@ -117,7 +117,12 @@ export async function quoteDelivery(addr) {
   if (full.ok && byPostal?.ok) {
     const apart = kmBetween(full.end, byPostal.end);
     if (apart != null && apart > MISMATCH_KM) {
-      use = byPostal;
+      // Usually trust the postal code (Google misreads streets). But if only
+      // one of the two is in our delivery area, use that one: a postal code
+      // from another city (a typo, or a mistake) shouldn't block a real
+      // address here, and the customer is asked to check either way.
+      const inRange = (r) => deliveryFeeForMinutes(Math.max(1, Math.ceil(r.seconds / 60))) != null;
+      use = !inRange(byPostal) && inRange(full) ? full : byPostal;
       check = "street_postal_mismatch";
       console.warn("quoteDelivery: street and postal code disagree", { destination, apartKm: Math.round(apart * 10) / 10 });
     }

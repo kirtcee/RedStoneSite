@@ -457,16 +457,18 @@ export default function ServiceSelector({ onConfirmed, initialChoice = null, com
     try {
       q = await fetchDeliveryQuote(payload);
     } catch {}
-    if (q?.tooFar) {
-      setChecking(false);
-      setTooFar(true);
-      return;
-    }
+    // ask "Is this address right?" first: a mistyped postal code can look
+    // too far away when the street is really close by
     if (q?.ok && q.check && !asIs) {
       const typed = `${payload.street.trim().replace(/^(\d+)([A-Za-z]{3,})\b/, "$1 $2")}, ${payload.city.trim()}`;
       const suggestions = await addressSuggestions(typed, localBoundsRef.current);
       setChecking(false);
       setAddrCheck({ suggestions });
+      return;
+    }
+    if (q?.tooFar) {
+      setChecking(false);
+      setTooFar(true);
       return;
     }
     setChecking(false);
