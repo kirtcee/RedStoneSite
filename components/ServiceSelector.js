@@ -155,6 +155,50 @@ function StoreMap({ onCarryoutClick, mapsReady, storeLatLng }) {
  * both cases `onConfirmed` is called once the user has picked Carryout, or
  * entered and confirmed a Delivery address.
  */
+// Street / city / province / postal from a Google place or geocoder result.
+function placeFields(place) {
+  const part = (t) => place?.address_components?.find((c) => c.types.includes(t))?.long_name || "";
+  return {
+    street: [part("street_number"), part("route")].filter(Boolean).join(" "),
+    city: part("locality") || part("sublocality_level_1"),
+    province: part("administrative_area_level_1") || "ON",
+    postal: part("postal_code") || "",
+  };
+}
+
+// Up to 3 Google address suggestions for what the customer typed (for
+// "Did you mean"). Resolves [] when Google isn't loaded or finds nothing.
+function addressSuggestions(text, bounds) {
+  return new Promise((resolve) => {
+    const places = window.google?.maps?.places;
+    if (!places?.AutocompleteService || !text) return resolve([]);
+    try {
+      new places.AutocompleteService().getPlacePredictions(
+        { input: text, componentRestrictions: { country: "ca" }, types: ["address"], ...(bounds ? { bounds } : {}) },
+        (preds) => resolve((preds || []).slice(0, 3).map((p) => ({ id: p.place_id, text: p.description })))
+      );
+    } catch {
+      resolve([]);
+    }
+  });
+}
+
+// The address fields for a suggestion the customer tapped, or null.
+function suggestionFields(placeId) {
+  return new Promise((resolve) => {
+    const places = window.google?.maps?.places;
+    if (!places?.PlacesService) return resolve(null);
+    try {
+      new places.PlacesService(document.createElement("div")).getDetails(
+        { placeId, fields: ["address_components"] },
+        (place, status) => resolve(status === "OK" && place ? placeFields(place) : null)
+      );
+    } catch {
+      resolve(null);
+    }
+  });
+}
+
 export default function ServiceSelector({ onConfirmed, initialChoice = null, compact = false }) {
   const { confirmCarryout, confirmDelivery } = useCart();
   const [choice, setChoice] = useState(initialChoice); // 'delivery' | 'carryout' | null
@@ -271,24 +315,13 @@ export default function ServiceSelector({ onConfirmed, initialChoice = null, com
     };
     inputEl.addEventListener("input", handleInput);
 
-    const partsOf = (place, t) =>
-      place.address_components?.find((c) => c.types.includes(t))?.long_name ||
-      "";
-
     // Fill the delivery form from a Google place / geocoder result
     const fillFromPlace = (place) => {
-      const streetNum = partsOf(place, "street_number");
-      const route = partsOf(place, "route");
-      const locality =
-        partsOf(place, "locality") ||
-        partsOf(place, "sublocality_level_1");
-      const admin1 = partsOf(place, "administrative_area_level_1");
-      const pc = partsOf(place, "postal_code");
-
-      setStreet([streetNum, route].filter(Boolean).join(" "));
-      setCity(locality);
-      setProvince(admin1 || "ON");
-      setPostal(pc || "");
+      const f = placeFields(place);
+      setStreet(f.street);
+      setCity(f.city);
+      setProvince(f.province);
+      setPostal(f.postal);
     };
 
     ac.addListener("place_changed", () => {
@@ -404,24 +437,62 @@ export default function ServiceSelector({ onConfirmed, initialChoice = null, com
   // there's no separate "confirm your address" step.
   const [checking, setChecking] = useState(false);
   const [tooFar, setTooFar] = useState(false);
-  useEffect(() => setTooFar(false), [street, suite, city, postal]);
+  // "Is this address right?": the street and postal code point to different
+  // places (utils/deliveryQuote.js). { suggestions: [{ id, text }] } or null.
+  const [addrCheck, setAddrCheck] = useState(null);
+  const streetInputRef = useRef(null);
+  useEffect(() => {
+    setTooFar(false);
+    setAddrCheck(null);
+  }, [street, suite, city, postal]);
 
-  const deliverHere = async () => {
-    if (!canSubmitDelivery || checking) return;
+  // asIs: the customer says the address is right (or picked Google's own
+  // suggestion), so don't ask again. The kitchen still sees the warning.
+  const deliverHere = async ({ fields = null, asIs = false } = {}) => {
+    const payload = fields ? { ...addressPayload(), ...fields } : addressPayload();
+    if (!payload.street?.trim() || !payload.city?.trim() || !payload.postal?.trim() || checking) return;
     setChecking(true);
     setTooFar(false);
     let q = null;
     try {
-      q = await fetchDeliveryQuote(addressPayload());
+      q = await fetchDeliveryQuote(payload);
     } catch {}
-    setChecking(false);
     if (q?.tooFar) {
+      setChecking(false);
       setTooFar(true);
       return;
     }
+    if (q?.ok && q.check && !asIs) {
+      const typed = `${payload.street.trim().replace(/^(\d+)([A-Za-z]{3,})\b/, "$1 $2")}, ${payload.city.trim()}`;
+      const suggestions = await addressSuggestions(typed, localBoundsRef.current);
+      setChecking(false);
+      setAddrCheck({ suggestions });
+      return;
+    }
+    setChecking(false);
     // couldn't check right now (no connection): the cart and checkout check again
-    confirmDelivery(addressPayload(), q?.ok ? q : null);
+    confirmDelivery(payload, q?.ok ? q : null);
     onConfirmed?.();
+  };
+
+  const pickSuggestion = async (id) => {
+    setChecking(true);
+    const f = await suggestionFields(id);
+    setChecking(false);
+    if (!f?.street || !f.postal) {
+      setAddrCheck((c) => (c ? { ...c, failed: true } : c));
+      return;
+    }
+    setStreet(f.street);
+    setCity(f.city);
+    setProvince(f.province);
+    setPostal(f.postal);
+    deliverHere({ fields: f, asIs: true });
+  };
+
+  const editAddress = () => {
+    setAddrCheck(null);
+    setTimeout(() => streetInputRef.current?.focus(), 30);
   };
 
   const goCarryout = () => {
@@ -558,6 +629,7 @@ export default function ServiceSelector({ onConfirmed, initialChoice = null, com
                 <div className="formRow">
                   <label className="lab req">* Street Address:</label>
                   <input
+                    ref={streetInputRef}
                     className="textInput"
                     value={street}
                     onChange={(e) => {
@@ -611,11 +683,52 @@ export default function ServiceSelector({ onConfirmed, initialChoice = null, com
                   <button
                     className="bigRedNarrow"
                     disabled={!canSubmitDelivery || checking}
-                    onClick={deliverHere}
+                    onClick={() => deliverHere()}
                   >
                     {checking ? "CHECKING ADDRESS..." : "DELIVER HERE"}
                   </button>
                 </div>
+                {addrCheck && (
+                  <div className="addrCheck" role="alert">
+                    <div className="addrCheck__title">Is this address right?</div>
+                    <p className="addrCheck__text">
+                      The street doesn&apos;t match the postal code {postal.toUpperCase().replace(/[^A-Z0-9]/g, "").replace(/^(...)(...)$/, "$1 $2")}. Please check it so
+                      your driver finds you and your delivery fee is right.
+                    </p>
+                    {addrCheck.suggestions.length > 0 && (
+                      <>
+                        <div className="addrCheck__label">Did you mean:</div>
+                        {addrCheck.suggestions.map((sug) => (
+                          <button
+                            key={sug.id}
+                            type="button"
+                            className="addrCheck__sug"
+                            disabled={checking}
+                            onClick={() => pickSuggestion(sug.id)}
+                          >
+                            {sug.text}
+                          </button>
+                        ))}
+                      </>
+                    )}
+                    {addrCheck.failed && (
+                      <p className="addrCheck__text">Couldn&apos;t load that address. Please edit it above.</p>
+                    )}
+                    <div className="addrCheck__actions">
+                      <button type="button" className="linkBtn" onClick={editAddress}>
+                        Edit my address
+                      </button>
+                      <button
+                        type="button"
+                        className="linkBtn"
+                        disabled={checking}
+                        onClick={() => deliverHere({ asIs: true })}
+                      >
+                        My address is correct
+                      </button>
+                    </div>
+                  </div>
+                )}
                 {tooFar && (
                   <div className="farNote">
                     This address is outside our regular delivery area. Please double-check the address, or
@@ -769,6 +882,53 @@ export default function ServiceSelector({ onConfirmed, initialChoice = null, com
           font-size: var(--fs-base);
           font-weight: var(--w-medium);
           color: var(--text-brown);
+        }
+        .addrCheck {
+          margin-top: 10px;
+          padding: 12px 14px;
+          border-left: 5px solid #d99a00;
+          background: #fff8e1;
+          color: var(--text-brown);
+          font-size: 18px;
+          line-height: 1.4;
+        }
+        .addrCheck__title {
+          font-family: var(--font-display);
+          text-transform: uppercase;
+          font-size: var(--fs-md);
+          color: #000;
+          margin-bottom: 4px;
+        }
+        .addrCheck__text {
+          margin: 0 0 8px;
+        }
+        .addrCheck__label {
+          font-weight: var(--w-bold);
+          margin: 4px 0 6px;
+        }
+        .addrCheck__sug {
+          display: block;
+          width: 100%;
+          text-align: left;
+          margin: 0 0 8px;
+          padding: 10px 12px;
+          background: #fff;
+          border: 2px solid #8b1a1a;
+          border-radius: 8px;
+          font-family: var(--font-body);
+          font-size: 18px;
+          font-weight: var(--w-semibold);
+          color: #000;
+          cursor: pointer;
+        }
+        .addrCheck__sug:disabled {
+          opacity: 0.6;
+        }
+        .addrCheck__actions {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 8px 20px;
+          margin-top: 6px;
         }
         .farNote {
           margin-top: 10px;
