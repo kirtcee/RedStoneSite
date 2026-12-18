@@ -94,3 +94,19 @@ export function getNameAndSubtitle(item) {
   if (item.type === "combo") return { name: comboNameFor(item.comboId), subtitle: "" };
   return { name: item.summary || "Item", subtitle: "" };
 }
+
+// Kitchen badges from order.customer (utils/customerHistory.js):
+// [{ text: "Returning, 4th order", kind: "returning" }, { text: "New address", kind: "newaddr" }]
+export function customerBadges(order) {
+  const c = order?.customer;
+  if (!c || !Number.isInteger(c.orderNumber)) return [];
+  const n = c.orderNumber;
+  const nth = (k) => {
+    const t = k % 100;
+    return `${k}${t >= 11 && t <= 13 ? "th" : { 1: "st", 2: "nd", 3: "rd" }[k % 10] || "th"}`;
+  };
+  return [
+    n <= 1 ? { text: "New customer", kind: "new" } : { text: `Returning, ${nth(n)} order`, kind: "returning" },
+    ...(c.newAddress ? [{ text: "New address", kind: "newaddr" }] : []),
+  ];
+}

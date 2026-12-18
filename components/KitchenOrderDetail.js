@@ -17,7 +17,7 @@ import { kitchenItemLines } from "./KitchenItem";
 import KitchenCancelOrder from "./KitchenCancelOrder";
 import { orderView, HEAD_COLORS, Icon, Detail, KitchenPrices } from "./KitchenOrderCard";
 import { TIME_STEP, clockFor } from "../utils/orderTiming";
-import { clockText, orderRef, addressDetailLines } from "../utils/orderText";
+import { clockText, orderRef, addressDetailLines, customerBadges } from "../utils/orderText";
 
 export default function KitchenOrderDetail({
   order,
@@ -143,6 +143,13 @@ export default function KitchenOrderDetail({
           <div className="kd-box">
             <div className="kd-label">Customer</div>
             <div className="kd-cust">{order.contact?.name || "N/A"}</div>
+            {customerBadges(order).length > 0 && (
+              <div className="kd-badges">
+                {customerBadges(order).map((b) => (
+                  <span key={b.kind} className={`kd-badge kd-badge--${b.kind}`}>{b.text}</span>
+                ))}
+              </div>
+            )}
             {phone && (
               <a className="kd-pill" href={`tel:${phone.replace(/[^\d+]/g, "")}`}>
                 <Icon name="phone" />
@@ -313,6 +320,11 @@ export default function KitchenOrderDetail({
         .kd-cust { margin: 2px 0 10px; font-size: 21px; font-weight: 800; }
         .kd-addr { font-size: 18px; font-weight: 700; }
         .kd-addr-check { margin-top: 8px; padding: 8px 10px; border-radius: 8px; background: #fff3c4; color: #6b4a00; font-size: 18px; font-weight: 700; }
+        .kd-badges { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 10px; }
+        .kd-badge { font-size: 16px; font-weight: 700; border-radius: 999px; padding: 4px 12px; }
+        .kd-badge--new { background: #e3f4d9; color: #2f6b12; }
+        .kd-badge--returning { background: #dde9fb; color: #1d4f99; }
+        .kd-badge--newaddr { background: #fff3c4; color: #6b4a00; }
         .kd-pill {
           display: inline-flex;
           align-items: center;

@@ -1,5 +1,6 @@
 // components/ServiceSelector.js
 import { ADDRESS_TYPES, addressTypeInfo } from "../utils/orderRules";
+import { getSavedAddresses, forgetAddress, rememberAddress, addressKey } from "../utils/savedAddresses";
 import React, { useEffect, useRef, useState } from "react";
 import { useCart } from "./CartSystem";
 import { fetchDeliveryQuote } from "../utils/saveOrder";
@@ -407,7 +408,7 @@ export default function ServiceSelector({ onConfirmed, initialChoice = null, com
     };
     locateRef.current = locate;
     try {
-      locate(false);
+      if (!getSavedAddresses().length) locate(false);
     } catch {}
 
     // Keep PAC aligned with the input
@@ -460,6 +461,22 @@ export default function ServiceSelector({ onConfirmed, initialChoice = null, com
     street.trim() && city.trim() && postal.trim() && (!typeInfo.unitRequired || suite.trim());
   const [manual, setManual] = useState(false);
   const showFields = manual || !!(street || city || postal);
+
+  // Saved addresses (utils/savedAddresses.js): one tap to deliver there.
+  const [saved, setSaved] = useState([]);
+  const [useNew, setUseNew] = useState(false);
+  useEffect(() => {
+    // customers from before saved addresses: start the list with the
+    // address this device last used (components/CartSystem.js)
+    if (!getSavedAddresses().length) {
+      try {
+        const last = JSON.parse(localStorage.getItem("rs_delivery_address") || "null");
+        if (last?.street && last?.postal) rememberAddress(last);
+      } catch {}
+    }
+    setSaved(getSavedAddresses());
+  }, []);
+  const showSaved = saved.length > 0 && !useNew;
 
   // only the extra fields this address type asks for
   const addressPayload = () => ({
@@ -538,6 +555,25 @@ export default function ServiceSelector({ onConfirmed, initialChoice = null, com
     setPostal(f.postal);
     setAddrCheck(null);
     setAddrUpdated(true);
+  };
+
+  const pickSaved = (address) => deliverHere({ fields: { ...address }, asIs: true });
+  const editSaved = (a) => {
+    addrTouchedRef.current = true;
+    setAddrType(a.addressType || "House");
+    setStreet(a.street || "");
+    setSuite(a.suite || "");
+    setCity(a.city || "");
+    setProvince(a.province || "ON");
+    setPostal(a.postal || "");
+    setBuzzer(a.buzzer || "");
+    setPlaceName(a.placeName || "");
+    setInstructions(a.instructions || "");
+    setUseNew(true);
+  };
+  const removeSaved = (a) => {
+    forgetAddress(a);
+    setSaved(getSavedAddresses());
   };
 
   const editAddress = () => {
@@ -619,6 +655,48 @@ export default function ServiceSelector({ onConfirmed, initialChoice = null, com
               className="deliveryBox"
               style={choice === "delivery" ? undefined : { display: "none" }}
             >
+              {showSaved && (
+                <div className="saved">
+                  <div className="field__label saved__title">Your Saved Addresses</div>
+                  {saved.map(({ address }, i) => (
+                    <div key={addressKey(address)} className="saved__item">
+                      <button
+                        type="button"
+                        className="saved__pick"
+                        disabled={checking}
+                        onClick={() => pickSaved(address)}
+                      >
+                        <span className="saved__line1">
+                          {[address.street, address.suite ? `${addressTypeInfo(address.addressType).unitShort} ${address.suite}` : ""].filter(Boolean).join(", ")}
+                        </span>
+                        <span className="saved__line2">
+                          {[address.placeName, address.city, address.postal].filter(Boolean).join(", ")}
+                          {i === 0 && <span className="saved__tag">Last used</span>}
+                        </span>
+                      </button>
+                      <div className="saved__acts">
+                        <button type="button" className="linkBtn" onClick={() => editSaved(address)}>
+                          Edit
+                        </button>
+                        <button type="button" className="linkBtn" onClick={() => removeSaved(address)}>
+                          Remove
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                  {checking && <div className="saved__msg">Checking address...</div>}
+                  {tooFar && (
+                    <div className="farNote">
+                      This address is outside our regular delivery area. Please call us at{" "}
+                      <a href={`tel:+1${STORE_PHONE.replace(/\D/g, "")}`}>{STORE_PHONE}</a> and we&apos;ll arrange your delivery.
+                    </div>
+                  )}
+                  <button type="button" className="linkBtn saved__new" onClick={() => setUseNew(true)}>
+                    Use a different address
+                  </button>
+                </div>
+              )}
+              <div style={showSaved ? { display: "none" } : undefined}>
               {/* Google location (centered & wider) */}
               <label className="field googleField">
                 <span className="field__label">Your Address</span>
@@ -835,6 +913,7 @@ export default function ServiceSelector({ onConfirmed, initialChoice = null, com
                   </div>
                 )}
               </div>
+              </div>
             </div>
           )}
         </div>
@@ -977,6 +1056,68 @@ export default function ServiceSelector({ onConfirmed, initialChoice = null, com
           font-size: var(--fs-base);
           font-weight: var(--w-medium);
           color: var(--text-brown);
+        }
+        .saved {
+          margin: 4px 0 8px;
+          padding-right: 6px;
+        }
+        .saved__title {
+          display: block;
+          text-align: center;
+          margin-bottom: 10px;
+        }
+        .saved__item {
+          display: flex;
+          align-items: center;
+          gap: 12px;
+          margin-bottom: 10px;
+        }
+        .saved__pick {
+          flex: 1 1 auto;
+          min-width: 0;
+          text-align: left;
+          padding: 12px 14px;
+          background: #fff;
+          border: 2px solid #8b1a1a;
+          border-radius: 10px;
+          cursor: pointer;
+          font-family: var(--font-body);
+          color: #000;
+        }
+        .saved__pick:disabled {
+          opacity: 0.6;
+        }
+        .saved__line1 {
+          display: block;
+          font-size: 18px;
+          font-weight: var(--w-bold);
+        }
+        .saved__line2 {
+          display: block;
+          font-size: 18px;
+          font-weight: var(--w-regular);
+          color: var(--text-brown);
+        }
+        .saved__tag {
+          margin-left: 8px;
+          font-family: var(--font-display);
+          text-transform: uppercase;
+          font-size: 18px;
+          color: #2f6b12;
+        }
+        .saved__acts {
+          display: flex;
+          flex-direction: column;
+          gap: 6px;
+          flex: 0 0 auto;
+        }
+        .saved__msg {
+          font-size: 18px;
+          margin: 4px 0 8px;
+          color: var(--text-brown);
+        }
+        .saved__new {
+          margin-top: 4px;
         }
         .addrUpdated {
           margin-top: 10px;

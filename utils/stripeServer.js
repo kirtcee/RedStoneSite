@@ -22,6 +22,7 @@ import { FieldValue } from "firebase-admin/firestore";
 import { pickupTimeFor } from "./orderBuilder";
 import { getWaitTimes } from "./waitTimesServer";
 import { clampWait, waitKey } from "./waitTimes";
+import { customerHistory } from "./customerHistory";
 
 // The Stripe library is loaded on first use (not at import), so if it ever
 // fails to load the route can say so instead of crashing with a bare 500.
@@ -67,6 +68,7 @@ export async function finalizeCardOrder(orderId) {
   const cardInfo = intent.latest_charge?.payment_method_details?.card;
 
   const waitTimes = await getWaitTimes();
+  const customer = await customerHistory(pending.order?.contact?.phone, pending.order?.deliveryAddress, orderId);
 
   // Create the real order exactly once, even if the browser and the
   // webhook both get here at the same moment.
@@ -83,6 +85,7 @@ export async function finalizeCardOrder(orderId) {
     };
     tx.set(orderRef, {
       ...order,
+      ...(customer ? { customer } : {}),
       paid: true,
       paymentMethod: "card",
       paymentIntentId: intent.id,

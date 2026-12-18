@@ -1,4 +1,5 @@
 // pages/checkout.js
+import { rememberAddress } from "../utils/savedAddresses";
 import { addressText, addressDetailLines } from "../utils/orderText";
 import React, { useEffect, useRef, useState } from "react";
 
@@ -462,6 +463,7 @@ export default function CheckoutPage() {
         return;
       }
       const status = await finalizeCardPayment(result.orderId);
+      if (serviceMethod === "Delivery" && deliveryAddress) rememberAddress(deliveryAddress);
       track("order_placed", orderStats("card"));
       cart?.clearCart?.();
       router.replace(`/order-confirmation?orderId=${result.orderId}&card=1${status === "paid" ? "" : "&check=1"}`);
@@ -477,6 +479,7 @@ export default function CheckoutPage() {
       track("order_failed", { payment: "store", reason: String(saveOrder.lastError || "error").split(":")[0] });
       return;
     }
+    if (serviceMethod === "Delivery" && deliveryAddress) rememberAddress(deliveryAddress);
     cart?.clearCart?.();
     track("order_placed", orderStats("store"));
     router.replace(`/order-confirmation?orderId=${id}`);

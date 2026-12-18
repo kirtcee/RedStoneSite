@@ -15,7 +15,7 @@ import { kitchenItemLines } from "./KitchenItem";
 import KitchenCancelOrder from "./KitchenCancelOrder";
 import { paymentLineFor, deliveryCheckText } from "../utils/orderRules";
 import { TIME_STEP, acceptReadyMs, clockFor } from "../utils/orderTiming";
-import { clockText, addressText, addressDetailLines } from "../utils/orderText";
+import { clockText, addressText, addressDetailLines, customerBadges } from "../utils/orderText";
 
 // 45 -> "45m", 75 -> "1h 15m", 1500 -> "1d 1h"
 export function shortMinutes(total) {
@@ -243,6 +243,9 @@ export default function KitchenOrderCard({
       <div className="kc-sub">
         <span>{isDelivery ? "Delivery" : "Carryout"}</span>
         {v.ready && order.autoReady && <span className="kc-auto">Auto ready</span>}
+        {customerBadges(order).map((b) => (
+          <span key={b.kind} className={`kc-cust kc-cust--${b.kind}`}>{b.text}</span>
+        ))}
         <span className={`kc-pay${order.paid ? " kc-pay--paid" : ""}`}>{v.payText}</span>
       </div>
 
@@ -433,6 +436,16 @@ export default function KitchenOrderCard({
         .kc-pay { font-size: 15px; font-weight: 700; color: #8a5a00; text-align: right; }
         .kc-pay--paid { color: #0b7a3b; }
         /* readied by the timer, not by a tap */
+        .kc-cust {
+          font-size: 15px;
+          font-weight: 700;
+          border-radius: 999px;
+          padding: 3px 10px;
+          white-space: nowrap;
+        }
+        .kc-cust--new { background: #e3f4d9; color: #2f6b12; }
+        .kc-cust--returning { background: #dde9fb; color: #1d4f99; }
+        .kc-cust--newaddr { background: #fff3c4; color: #6b4a00; }
         .kc-auto {
           font-size: 15px;
           font-weight: 700;

@@ -12,7 +12,7 @@ import { Receipt, wrapText } from "./receiptImage";
 import { kitchenItemLines } from "../components/KitchenItem";
 import { formatMoney } from "../components/Pricing";
 import { paymentLineFor, deliveryCheckText } from "./orderRules";
-import { orderRef, clockText, formatScheduleText, addressText, addressDetailLines } from "./orderText";
+import { orderRef, clockText, formatScheduleText, addressText, addressDetailLines, customerBadges } from "./orderText";
 
 const clockNow = () =>
   new Date().toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: "America/Toronto" });
@@ -83,6 +83,7 @@ export function ticketPng(order, id, { copy = null } = {}) {
 
   field(r, "Customer Name", order.contact?.name || "N/A", { size: "lg", bold: true });
   field(r, "Phone", order.contact?.phone || "N/A");
+  if (customerBadges(order).length) field(r, "Customer", customerBadges(order).map((b) => b.text).join(", "));
   field(r, f.timeLabel, f.timeText, { bold: f.scheduled });
   if (f.address) {
     r.text("Delivery Address", { size: "sm" });

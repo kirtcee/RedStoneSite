@@ -20,6 +20,7 @@ import { getOrderingStatus } from "../../utils/orderingStatusServer";
 import { getSoldOut } from "../../utils/availabilityServer";
 import { MAX_OPEN_PAY_LATER } from "../../utils/orderRules";
 import { sendPurchaseConversion, clientInfo } from "../../utils/adConversions";
+import { customerHistory } from "../../utils/customerHistory";
 
 function reject(res, status, reason) {
   res.status(status).json({ ok: false, reason });
@@ -74,8 +75,10 @@ async function handle(req, res) {
   }
 
   try {
+    const customer = await customerHistory(built.order.contact.phone, built.order.deliveryAddress);
     const ref = await adminDb.collection("orders").add({
       ...built.order,
+      ...(customer ? { customer } : {}),
       createdAt: FieldValue.serverTimestamp(),
     });
     // Tell Meta about the order (off until its keys are set; never fails the order)
