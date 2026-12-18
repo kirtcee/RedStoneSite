@@ -202,6 +202,7 @@ export default function KitchenOrderCard({
   onNudge,
   onMove,
   onAccept,
+  acceptProblem, // text of the last failed Accept (pages/kitchen.js), or undefined
   onComplete,
   onReady,
   onPrint,
@@ -356,9 +357,12 @@ export default function KitchenOrderCard({
             Mark ready
           </button>
         ) : (
-          <button type="button" className="kc-action kc-action--accept" disabled={busy} onClick={() => onAccept(order.id)}>
-            {busy ? "Accepting..." : "Accept order"}
-          </button>
+          <>
+            {acceptProblem && !busy && <div className="kc-accept-err" role="alert">{acceptProblem}</div>}
+            <button type="button" className="kc-action kc-action--accept" disabled={busy} onClick={() => onAccept(order.id)}>
+              {busy ? "Accepting..." : acceptProblem ? "Try Accept again" : "Accept order"}
+            </button>
+          </>
         )}
       </footer>
 
@@ -436,6 +440,18 @@ export default function KitchenOrderCard({
         .kc-pay { font-size: 15px; font-weight: 700; color: #8a5a00; text-align: right; }
         .kc-pay--paid { color: #0b7a3b; }
         /* readied by the timer, not by a tap */
+        .kc-accept-err {
+          margin-bottom: 8px;
+          padding: 10px 12px;
+          border-radius: 10px;
+          background: #fde3e3;
+          border: 2px solid #c62828;
+          color: #7a1010;
+          font-size: 17px;
+          font-weight: 700;
+          line-height: 1.35;
+          white-space: pre-line;
+        }
         .kc-cust {
           font-size: 15px;
           font-weight: 700;

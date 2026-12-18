@@ -1,3 +1,4 @@
+import { acceptFailText } from "../utils/acceptMessages";
 import { useEffect, useRef, useState } from "react";
 import KitchenOrderingControl from "../components/KitchenOrderingControl";
 import { useRouter } from "next/router";
@@ -50,26 +51,6 @@ function formatScheduled(order) {
     formatScheduleText(order.schedule.date, order.schedule.time) ||
     `${order.schedule.date} ${order.schedule.time || ""}`.trim()
   );
-}
-
-// An error whose message is already written for staff (shown as is).
-class QuietError extends Error {}
-
-// What to tell staff when Accept fails, from the server's reason code
-// (pages/api/acceptOrder.js, utils/stripeServer.js captureCardOrder).
-function acceptFailText(reason) {
-  const r = String(reason || "");
-  if (r === "card_canceled" || r === "card_requires_payment_method")
-    return "The card payment was cancelled by the bank or expired.\nCall the customer to pay another way (in store or at the door).\n\n(" + r + ")";
-  if (r.startsWith("card_"))
-    return "The card payment isn't ready to take yet.\nWait 30 seconds and tap Accept again.\nThe card was NOT declined.\n\n(" + r + ")";
-  if (r.startsWith("capture_failed"))
-    return "Couldn't reach Stripe to take the payment.\nWait a few seconds and tap Accept again.\nThe card was NOT declined; don't call the customer about payment.\n\n(" + r + ")";
-  if (r === "timeout" || r === "network" || /^HTTP 5\d\d/.test(r) || r.startsWith("server_error"))
-    return "The connection was slow, so the screen stopped waiting.\nThe order may still accept by itself: wait 10 seconds.\nIf it doesn't, tap Accept again (the card is never charged twice).\nThe card was NOT declined.\n\n(" + r + ")";
-  if (r === "order_cancelled") return "This order was cancelled.";
-  if (r === "staff_only" || /^HTTP 40[13]/.test(r)) return "The kitchen screen isn't signed in. Sign in again and retry.\n\n(" + r + ")";
-  return "Couldn't accept the order. Tap Accept again.\nIf it keeps failing, call the owner.\n\n(" + (r || "unknown") + ")";
 }
 
 export default function KitchenDashboard() {
@@ -171,7 +152,7 @@ export default function KitchenDashboard() {
       await job();
     } catch (err) {
       console.error(failText, err);
-      alert(err instanceof QuietError ? err.message : `${failText}\n${err.message}`);
+      alert(`${failText}\n${err.message}`);
     } finally {
       setBusy((b) => {
         const next = { ...b };
@@ -208,21 +189,33 @@ export default function KitchenDashboard() {
 
   const nudgeBeforeAccept = (id, step) =>
     setAdjusts((a) => ({ ...a, [id]: cleanAdjust((a[id] || 0) + step) }));
-  const acceptOrder = (id) =>
-    runFor(
-      id,
-      async () => {
-        try {
-          await staffPost("/api/acceptOrder", { orderId: id, adjust: adjusts[id] || 0 }, 30000);
-          pokeAppPrinter();
-        } catch (err) {
-          // A clear message for each kind of problem (the server's reason
-          // is in err.message), so staff only call about real declines.
-          throw new QuietError(acceptFailText(err.message));
-        }
-      },
-      ""
-    );
+  // Accept problems show as a red note on the order (KitchenOrderCard),
+  // not a popup: the server saves them on the order (acceptError), and
+  // this keeps the ones it couldn't save (no connection) on this tablet.
+  const [acceptErrs, setAcceptErrs] = useState({}); // id -> { reason, at }
+  const acceptOrder = async (id) => {
+    if (busy[id]) return;
+    setBusy((b) => ({ ...b, [id]: true }));
+    setAcceptErrs(({ [id]: _, ...rest }) => rest);
+    try {
+      await staffPost("/api/acceptOrder", { orderId: id, adjust: adjusts[id] || 0 }, 30000);
+      pokeAppPrinter();
+    } catch (err) {
+      console.error("accept failed", err);
+      setAcceptErrs((e) => ({ ...e, [id]: { reason: err.message, at: Date.now() } }));
+    } finally {
+      setBusy(({ [id]: _, ...rest }) => rest);
+    }
+  };
+  // The newest accept problem for an order: { text, at } or null.
+  const msOf = (t) => (t?.toMillis ? t.toMillis() : typeof t === "number" ? t : 0);
+  const acceptProblem = (o) => {
+    if (o.acceptedAt) return null;
+    const mine = acceptErrs[o.id];
+    const saved = o.acceptError ? { reason: o.acceptError.reason, at: msOf(o.acceptError.at) } : null;
+    const e = mine && (!saved || mine.at >= saved.at) ? mine : saved;
+    return e ? { text: acceptFailText(e.reason), at: e.at } : null;
+  };
   const moveOrderTime = (id, step) =>
     runFor(id, () => staffPost("/api/updateOrderTime", { orderId: id, delta: step }), "Couldn't change the time. Check the connection and try again.");
 
@@ -495,7 +488,14 @@ export default function KitchenDashboard() {
   }, [waitSaved]);
 
   // The tone plays non-stop while any order is waiting to be accepted.
-  const unacceptedCount = orders.filter((o) => !o.acceptedAt && !completing[o.id]).length;
+  // An order stops ringing while it's being accepted (on this tablet or
+  // any other), and for 2 minutes after a failed accept, which shows a
+  // red note on the order instead. Then it rings again so it's not missed.
+  const quietNow = (o) =>
+    !!busy[o.id] ||
+    (o.acceptingAt && now - msOf(o.acceptingAt) < 60000) ||
+    (acceptProblem(o) && now - acceptProblem(o).at < 120000);
+  const unacceptedCount = orders.filter((o) => !o.acceptedAt && !completing[o.id] && !quietNow(o)).length;
   const ringing = unacceptedCount > 0 && alertsEnabled && !closedForDay;
   useEffect(() => {
     if (!ringing) return undefined;
@@ -590,6 +590,7 @@ export default function KitchenDashboard() {
       onNudge={nudgeBeforeAccept}
       onMove={moveOrderTime}
       onAccept={acceptOrder}
+      acceptProblem={acceptProblem(order)?.text}
       onComplete={startComplete}
       onReady={markReady}
       onPrint={printOrder}
@@ -885,6 +886,7 @@ export default function KitchenDashboard() {
               onNudge={nudgeBeforeAccept}
               onMove={moveOrderTime}
               onAccept={acceptOrder}
+              acceptProblem={acceptProblem(o)?.text}
               onComplete={startComplete}
               onReady={markReady}
               onPrint={printOrder}

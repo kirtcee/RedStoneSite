@@ -32,6 +32,7 @@ export default function KitchenOrderDetail({
   onNudge,
   onMove,
   onAccept,
+  acceptProblem,
   onComplete,
   onReady,
   onPrint,
@@ -208,9 +209,12 @@ export default function KitchenOrderDetail({
             Mark ready
           </button>
         ) : (
-          <button type="button" className="kd-action kd-action--accept" disabled={busy} onClick={() => onAccept(order.id)}>
-            {busy ? "Accepting..." : "Accept order"}
-          </button>
+          <>
+            {acceptProblem && !busy && <div className="kd-accept-err" role="alert">{acceptProblem}</div>}
+            <button type="button" className="kd-action kd-action--accept" disabled={busy} onClick={() => onAccept(order.id)}>
+              {busy ? "Accepting..." : acceptProblem ? "Try Accept again" : "Accept order"}
+            </button>
+          </>
         )}
       </footer>
 
@@ -320,6 +324,18 @@ export default function KitchenOrderDetail({
         .kd-cust { margin: 2px 0 10px; font-size: 21px; font-weight: 800; }
         .kd-addr { font-size: 18px; font-weight: 700; }
         .kd-addr-check { margin-top: 8px; padding: 8px 10px; border-radius: 8px; background: #fff3c4; color: #6b4a00; font-size: 18px; font-weight: 700; }
+        .kd-accept-err {
+          margin-bottom: 10px;
+          padding: 12px 14px;
+          border-radius: 10px;
+          background: #fde3e3;
+          border: 2px solid #c62828;
+          color: #7a1010;
+          font-size: 18px;
+          font-weight: 700;
+          line-height: 1.35;
+          white-space: pre-line;
+        }
         .kd-badges { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 10px; }
         .kd-badge { font-size: 16px; font-weight: 700; border-radius: 999px; padding: 4px 12px; }
         .kd-badge--new { background: #e3f4d9; color: #2f6b12; }
