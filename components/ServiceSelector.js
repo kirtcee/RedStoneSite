@@ -166,37 +166,70 @@ function placeFields(place) {
   };
 }
 
+// Resolves with `promise`, or with `fallback` after `ms` (Google's callbacks
+// sometimes never come back, e.g. when an API isn't enabled for the key).
+function withTimeout(promise, ms, fallback) {
+  return Promise.race([promise.catch(() => fallback), new Promise((r) => setTimeout(() => r(fallback), ms))]);
+}
+
 // Up to 3 Google address suggestions for what the customer typed (for
-// "Did you mean"). Resolves [] when Google isn't loaded or finds nothing.
+// "Did you mean"): [{ id, text, place? }]. Resolves [] when Google isn't
+// loaded, finds nothing or doesn't answer within 3 seconds. Tries Google's
+// newer suggestion service first, then the older one.
 function addressSuggestions(text, bounds) {
-  return new Promise((resolve) => {
-    const places = window.google?.maps?.places;
-    if (!places?.AutocompleteService || !text) return resolve([]);
-    try {
+  const places = window.google?.maps?.places;
+  if (!places || !text) return Promise.resolve([]);
+  const fresh = async () => {
+    if (!places.AutocompleteSuggestion?.fetchAutocompleteSuggestions) throw new Error("no new API");
+    const { suggestions } = await places.AutocompleteSuggestion.fetchAutocompleteSuggestions({
+      input: text,
+      includedRegionCodes: ["ca"],
+      ...(bounds ? { locationBias: bounds } : {}),
+    });
+    const list = (suggestions || [])
+      .map((x) => x.placePrediction)
+      .filter(Boolean)
+      .slice(0, 3)
+      .map((p) => ({ id: p.placeId, text: p.text?.toString() || "", place: p }));
+    if (!list.length) throw new Error("none");
+    return list;
+  };
+  const legacy = () =>
+    new Promise((resolve, reject) => {
+      if (!places.AutocompleteService) return reject(new Error("no old API"));
       new places.AutocompleteService().getPlacePredictions(
         { input: text, componentRestrictions: { country: "ca" }, types: ["address"], ...(bounds ? { bounds } : {}) },
         (preds) => resolve((preds || []).slice(0, 3).map((p) => ({ id: p.place_id, text: p.description })))
       );
-    } catch {
-      resolve([]);
-    }
-  });
+    });
+  return withTimeout(
+    fresh().catch(() => withTimeout(legacy(), 2500, [])),
+    3000,
+    []
+  );
 }
 
 // The address fields for a suggestion the customer tapped, or null.
-function suggestionFields(placeId) {
-  return new Promise((resolve) => {
-    const places = window.google?.maps?.places;
-    if (!places?.PlacesService) return resolve(null);
-    try {
+function suggestionFields(sug) {
+  const places = window.google?.maps?.places;
+  if (!places || !sug) return Promise.resolve(null);
+  const fresh = async () => {
+    const place = sug.place.toPlace();
+    await place.fetchFields({ fields: ["addressComponents"] });
+    // the newer API names things longText / types; reshape for placeFields
+    return placeFields({
+      address_components: (place.addressComponents || []).map((c) => ({ long_name: c.longText, types: c.types })),
+    });
+  };
+  const legacy = () =>
+    new Promise((resolve) => {
+      if (!places.PlacesService) return resolve(null);
       new places.PlacesService(document.createElement("div")).getDetails(
-        { placeId, fields: ["address_components"] },
+        { placeId: sug.id, fields: ["address_components"] },
         (place, status) => resolve(status === "OK" && place ? placeFields(place) : null)
       );
-    } catch {
-      resolve(null);
-    }
-  });
+    });
+  return withTimeout(sug.place?.toPlace ? fresh().catch(() => legacy()) : legacy(), 4000, null);
 }
 
 export default function ServiceSelector({ onConfirmed, initialChoice = null, compact = false }) {
@@ -477,9 +510,9 @@ export default function ServiceSelector({ onConfirmed, initialChoice = null, com
     onConfirmed?.();
   };
 
-  const pickSuggestion = async (id) => {
+  const pickSuggestion = async (sug) => {
     setChecking(true);
-    const f = await suggestionFields(id);
+    const f = await suggestionFields(sug);
     setChecking(false);
     if (!f?.street || !f.postal) {
       setAddrCheck((c) => (c ? { ...c, failed: true } : c));
@@ -706,7 +739,7 @@ export default function ServiceSelector({ onConfirmed, initialChoice = null, com
                             type="button"
                             className="addrCheck__sug"
                             disabled={checking}
-                            onClick={() => pickSuggestion(sug.id)}
+                            onClick={() => pickSuggestion(sug)}
                           >
                             {sug.text}
                           </button>
