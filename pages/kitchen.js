@@ -66,6 +66,14 @@ export default function KitchenDashboard() {
 
   // A clock for the "due in / late" timers and the Later section
   const [now, setNow] = useState(() => Date.now());
+  // Set when this screen isn't on the real site (e.g. a Vercel test link
+  // saved in the kitchen app before launch): the test copy uses test Stripe
+  // keys, so card orders can't be accepted from it.
+  const [offSite, setOffSite] = useState(null);
+  useEffect(() => {
+    const h = window.location.hostname;
+    if (!["redstonepizza.net", "www.redstonepizza.net", "localhost", "127.0.0.1"].includes(h)) setOffSite(h);
+  }, []);
   useEffect(() => {
     const id = setInterval(() => setNow(Date.now()), 15000);
     return () => clearInterval(id);
@@ -648,6 +656,13 @@ export default function KitchenDashboard() {
 
   return (
     <div className="kitchen kitchen--glass">
+      {offSite && (
+        <div className="kitchen-offsite" role="alert">
+          <strong>Wrong address: this screen is on a test link ({offSite}).</strong>
+          {"\n"}Card orders can&apos;t be accepted here. Open the menu, Settings, Kitchen address, tap Change and enter
+          https://redstonepizza.net/kitchen
+        </div>
+      )}
       <header className="kitchen-header">
         <div className="kitchen-header__inner">
           <button type="button" className="kh-menu" aria-label="Menu" onClick={() => setShowMenu(true)}>
@@ -987,6 +1002,16 @@ export default function KitchenDashboard() {
       {/* global: the order cards are drawn by renderCard(), outside this
           JSX, so scoped styles wouldn't reach them. All names are kitchen-only. */}
       <style jsx global>{`
+        .kitchen-offsite {
+          background: #c62828;
+          color: #fff;
+          font-family: var(--font-plain, system-ui, sans-serif);
+          font-size: 20px;
+          line-height: 1.35;
+          padding: 14px 18px;
+          white-space: pre-line;
+          text-align: center;
+        }
         /* ---- wait times ---- */
         .wait-panel {
           display: flex;

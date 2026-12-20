@@ -137,7 +137,7 @@ class MainActivity : Activity() {
         }
         AlertDialog.Builder(this)
             .setTitle("Kitchen address")
-            .setMessage("The kitchen screen's web address, ending in /kitchen. Before launch use the mac-handoff branch link from Vercel; after launch https://redstonepizza.net/kitchen")
+            .setMessage("The kitchen screen's web address: https://redstonepizza.net/kitchen")
             .setView(input)
             .setCancelable(!first)
             .setPositiveButton("Open") { _, _ ->

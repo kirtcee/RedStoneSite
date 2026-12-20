@@ -124,6 +124,10 @@ export async function captureCardOrder(order) {
     return { ok: true };
   } catch (e) {
     console.error("captureCardOrder failed", e?.code, e?.message);
+    // A test copy of the site (Vercel preview link, test Stripe keys) can't
+    // see live payments: say so, so the kitchen fixes the address.
+    const testKeys = String(process.env.STRIPE_SECRET_KEY || "").trim().startsWith("sk_test");
+    if (testKeys && e?.code === "resource_missing") return { ok: false, reason: "test_site" };
     return { ok: false, reason: `capture_failed: ${String(e?.code || e?.message || "error").slice(0, 80)}` };
   }
 }

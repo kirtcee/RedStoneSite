@@ -25,8 +25,10 @@ What the app adds:
 2. Open the downloaded file. Android asks once to allow installing from
    Chrome: allow it. Updates install over the old one (login and printer
    choice are kept).
-3. First start: it asks for the kitchen address (before launch: the
-   `mac-handoff` branch link from Vercel ending in `/kitchen`).
+3. First start: it asks for the kitchen address: always
+   `https://redstonepizza.net/kitchen`. (Never a Vercel preview link: those
+   use test Stripe keys, so card orders can't be accepted. The kitchen
+   screen shows a red warning if it's on one.)
 
 ## Building
 GitHub Actions builds it (`.github/workflows/android-kitchen.yml`) whenever
