@@ -31,9 +31,9 @@ export const SPECIAL_HOURS = {
   "2026-12-31": { open: H(11), close: H(23), label: "New Year's Eve" },
 };
 
-// "Order now" closes this long before closing time, so the food is ready
-// before the doors lock.
-export const LAST_ORDER_BEFORE_CLOSE = 15;
+// The last minute to order online, counted back from closing time: 1 means
+// a 11:00 PM close takes orders through 10:59 PM (that whole minute).
+export const LAST_ORDER_BEFORE_CLOSE = 1;
 // A scheduled time must be at least this far away.
 export const MIN_SCHEDULE_AHEAD = 20;
 // How far ahead an order can be scheduled.
@@ -137,7 +137,7 @@ export function canOrderNow(ms = Date.now()) {
   if (isPausedNow(ms)) return false;
   const { date, minutes } = torontoParts(ms);
   const h = hoursFor(date);
-  return !!h && minutes >= h.open && minutes < h.close - LAST_ORDER_BEFORE_CLOSE;
+  return !!h && minutes >= h.open && minutes <= h.close - LAST_ORDER_BEFORE_CLOSE;
 }
 
 // The scheduled times offered for a day: every 15 min from opening to
@@ -157,9 +157,12 @@ export function timeSlotsFor(date, ms = Date.now()) {
     if (date === p.date) earliest = Math.max(earliest, p.minutes);
   }
   const out = [];
-  for (let m = h.open; m <= h.close - LAST_ORDER_BEFORE_CLOSE; m += SLOT_STEP) {
+  const last = h.close - LAST_ORDER_BEFORE_CLOSE;
+  for (let m = h.open; m <= last; m += SLOT_STEP) {
     if (m >= earliest) out.push({ value: toHHMM(m), label: formatClock(m) });
   }
+  // the very last minute too (e.g. 10:59 PM), off the 15-minute steps
+  if ((last - h.open) % SLOT_STEP && last >= earliest) out.push({ value: toHHMM(last), label: formatClock(last) });
   return out;
 }
 
@@ -186,7 +189,7 @@ export function nextOpening(ms = Date.now()) {
     let at = h.open;
     if (i === 0 && from.minutes >= h.open) {
       // the pause ends during opening hours: open again right then
-      if (!pauseEnd || from.minutes >= h.close - LAST_ORDER_BEFORE_CLOSE) continue;
+      if (!pauseEnd || from.minutes > h.close - LAST_ORDER_BEFORE_CLOSE) continue;
       at = Math.ceil(from.minutes / 5) * 5;
     }
     const when = date === now.date ? "today" : date === addDays(now.date, 1) ? "tomorrow" : DAY_NAMES[weekdayOf(date)];

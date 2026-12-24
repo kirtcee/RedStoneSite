@@ -619,7 +619,10 @@ export default function OrderSettingsAside({ variant = "aside", hideMobileBar = 
                     {r.days}: {r.hours}
                   </div>
                 ))}
-                <div>Last online order {LAST_ORDER_BEFORE_CLOSE} min before closing.</div>
+                <div>
+                  Last online order {LAST_ORDER_BEFORE_CLOSE} {LAST_ORDER_BEFORE_CLOSE === 1 ? "minute" : "minutes"} before
+                  closing.
+                </div>
               </div>
             )}
           </div>
