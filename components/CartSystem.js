@@ -642,7 +642,8 @@ export function useCart() {
 // The badge (a red circle, shown even at 0) does a double "pop" when the
 // site loads, on every page change, and whenever the item count goes up.
 // Size/color/pop are CSS variables on .cart-toggle__badge in globals.css.
-export function CartToggle() {
+// `icon` swaps the cart picture (holiday themes, components/HolidayDecor.js).
+export function CartToggle({ icon = null }) {
   const { items, isLoaded } = useCart();
   const router = useRouter();
   const qty = items.reduce((n, it) => n + (Number(it.qty) || 0), 0);
@@ -672,11 +673,13 @@ export function CartToggle() {
 
   return (
     <span className="cart-toggle">
-      <svg width="28" height="28" viewBox="2.5 0 24 24" fill="none" aria-hidden="true">
-        <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6" />
-        <circle cx="9" cy="21" r="1" />
-        <circle cx="20" cy="21" r="1" />
-      </svg>
+      {icon || (
+        <svg width="28" height="28" viewBox="2.5 0 24 24" fill="none" aria-hidden="true">
+          <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6" />
+          <circle cx="9" cy="21" r="1" />
+          <circle cx="20" cy="21" r="1" />
+        </svg>
+      )}
       <span key={popKey} className={`cart-toggle__badge${popKey ? " is-popping" : ""}`}>
         {qty}
       </span>

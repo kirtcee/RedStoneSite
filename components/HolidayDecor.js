@@ -1,65 +1,17 @@
 // components/HolidayDecor.js
-// Holiday decorations: a string of twinkling lights hanging under the red
-// header, and a few shapes drifting across the screen (snow, hearts...).
-// Which theme, and when, lives in utils/holidayThemes.js.
-// Rendered inside the header (components/Header.js). Purely decorative:
-// never catches taps, hidden from screen readers, and the drifting shapes
-// stop for people who ask their device for reduced motion.
-import React, { useEffect, useMemo, useState } from "react";
+// Holiday looks for the customer site's header. Which theme and when lives
+// in utils/holidayThemes.js.
+//   useHolidayTheme(): the theme showing now (or null). Header.js calls it.
+//   <HolidayDecor theme>: the string of lights under the header, plus the
+//     theme's header styling (logo, menu button), which hangs off
+//     html[data-holiday="<theme>"] so it disappears with the theme.
+//   CART_ICONS: pictures a theme can swap in for the header cart.
+// Purely decorative: nothing here catches taps or is read by screen readers.
+import React, { useEffect, useState } from "react";
 import { useRouter } from "next/router";
 import { HOLIDAY_THEMES, scheduledHoliday } from "../utils/holidayThemes";
 
 const PREVIEW_KEY = "rs_theme_preview";
-
-// 24x24 shapes, drawn in the particle's colour (currentColor)
-const SHAPES = {
-  snowflake: (
-    <g stroke="currentColor" strokeWidth="2" strokeLinecap="round" fill="none">
-      <path d="M12 2v20M3.3 7l17.4 10M3.3 17L20.7 7" />
-      <path d="M9.5 3.5L12 6l2.5-2.5M9.5 20.5L12 18l2.5 2.5M3.6 10.4L6.8 9.5 5.9 6.3M18.1 17.7l-.9-3.2 3.2-.9M3.6 13.6l3.2.9-.9 3.2M18.1 6.3l-.9 3.2 3.2.9" />
-    </g>
-  ),
-  confetti: <rect x="8" y="3" width="8" height="18" rx="1.5" fill="currentColor" />,
-  heart: (
-    <path
-      fill="currentColor"
-      d="M12 21s-7.6-4.6-9.6-9.4C.9 7.9 3.3 4.4 6.8 4.4c2.1 0 3.5 1.1 5.2 3 1.7-1.9 3.1-3 5.2-3 3.5 0 5.9 3.5 4.4 7.2C19.6 16.4 12 21 12 21z"
-    />
-  ),
-  shamrock: (
-    <g fill="currentColor">
-      <circle cx="12" cy="6.5" r="4.3" />
-      <circle cx="6.7" cy="12" r="4.3" />
-      <circle cx="17.3" cy="12" r="4.3" />
-      <path d="M11.2 12h1.6c0 4 .9 7.2 2.6 9.6l-1.3.9c-1.9-2.7-2.9-6.1-2.9-10.5z" />
-    </g>
-  ),
-  egg: (
-    <g>
-      <ellipse cx="12" cy="13" rx="7.5" ry="9.5" fill="currentColor" />
-      <path d="M4.7 11.5l2.4-1.6 2.4 1.6 2.5-1.6 2.5 1.6 2.4-1.6 2.4 1.6" stroke="#fff" strokeWidth="1.6" fill="none" />
-      <path d="M4.8 15.5l2.4-1.6 2.4 1.6 2.4-1.6 2.5 1.6 2.4-1.6 2.3 1.6" stroke="#fff" strokeWidth="1.6" fill="none" opacity=".7" />
-    </g>
-  ),
-  maple: (
-    <path
-      fill="currentColor"
-      d="M12 1.5l1.9 3.6 2-.9-.5 4.6 2.8-2.9.7 1.9 3.2-.6-1 3.4 1.5.8-4.6 3.9.5 1.7-4.6-.6.3 4.7h-1.4l.3-4.7-4.6.6.5-1.7-4.6-3.9 1.5-.8-1-3.4 3.2.6.7-1.9 2.8 2.9-.5-4.6 2 .9z"
-    />
-  ),
-  leaf: (
-    <g>
-      <path fill="currentColor" d="M4 20C3 11 9 3.5 20.5 3.5 20.5 15 13 21 4 20z" />
-      <path d="M4 20L15 9" stroke="rgba(0,0,0,.25)" strokeWidth="1.4" strokeLinecap="round" />
-    </g>
-  ),
-  bat: (
-    <path
-      fill="currentColor"
-      d="M12 9.5l1-2 .6 1.8c1.6-.2 2.9.3 3.6 1.4.9-1.4 2.6-2.2 4.8-2-1 1-1.3 2.3-1 3.8-1.2-.4-2.4-.2-3.4.6-.2-.9-.9-1.5-1.8-1.6-.4 1.3-1.4 2.6-2.8 3.6-1.4-1-2.4-2.3-2.8-3.6-.9.1-1.6.7-1.8 1.6-1-.8-2.2-1-3.4-.6.3-1.5 0-2.8-1-3.8 2.2-.2 3.9.6 4.8 2 .7-1.1 2-1.6 3.6-1.4L11 7.5z"
-    />
-  ),
-};
 
 // The theme to show now: a preview chosen with ?theme=..., else the schedule.
 function pickTheme(preview) {
@@ -68,44 +20,65 @@ function pickTheme(preview) {
   return scheduledHoliday();
 }
 
-function Particles({ theme }) {
-  const items = useMemo(() => {
-    const count = typeof window !== "undefined" && window.innerWidth < 700 ? 14 : 24;
-    return Array.from({ length: count }, (_, i) => ({
-      left: Math.random() * 100,
-      size: 18 + Math.random() * 14,
-      dur: 10 + Math.random() * 10,
-      delay: -Math.random() * 20, // already spread over the screen at the start
-      sway: 20 + Math.random() * 40,
-      spin: (Math.random() < 0.5 ? -1 : 1) * (90 + Math.random() * 270),
-      color: theme.colors[i % theme.colors.length],
-    }));
-  }, [theme]);
-  return (
-    <div className={`hd-particles hd-particles--${theme.motion}`} aria-hidden="true">
-      {items.map((p, i) => (
-        <span
-          key={i}
-          className="hd-p"
-          style={{
-            left: `${p.left}%`,
-            width: p.size,
-            height: p.size,
-            color: p.color,
-            animationDuration: `${p.dur}s`,
-            animationDelay: `${p.delay}s`,
-            "--sway": `${p.sway}px`,
-            "--spin": `${p.spin}deg`,
-          }}
-        >
-          <svg viewBox="0 0 24 24" width="100%" height="100%">
-            {SHAPES[theme.particles]}
-          </svg>
-        </span>
-      ))}
-    </div>
-  );
+export function useHolidayTheme() {
+  const router = useRouter();
+  const [theme, setTheme] = useState(null);
+  const staffPage = /^\/(kitchen|stats)/.test(router.pathname);
+
+  useEffect(() => {
+    if (!router.isReady || staffPage) return undefined;
+    const asked = String(router.query.theme || "").toLowerCase();
+    try {
+      if (asked === "auto") localStorage.removeItem(PREVIEW_KEY);
+      else if (asked === "off" || HOLIDAY_THEMES[asked]) localStorage.setItem(PREVIEW_KEY, asked);
+    } catch {}
+    const check = () => {
+      let preview = null;
+      try {
+        preview = localStorage.getItem(PREVIEW_KEY);
+      } catch {}
+      setTheme((old) => {
+        const next = pickTheme(preview);
+        return old?.id === next?.id ? old : next;
+      });
+    };
+    check();
+    // turns itself off (or on) at the scheduled minute, even on an open page
+    const t = setInterval(check, 60 * 1000);
+    return () => clearInterval(t);
+  }, [router.isReady, router.query.theme, staffPage]);
+
+  return staffPage ? null : theme;
 }
+
+// Header cart pictures (same 28px box as the normal cart). Colours are set
+// on the shapes themselves so the header's white-cart styling doesn't apply.
+export const CART_ICONS = {
+  sleigh: (
+    <svg className="hd-cart-icon" width="34" height="28" viewBox="0 0 32 26" aria-hidden="true">
+      {/* Santa's sack of presents, behind the seat */}
+      <path d="M8.6 11.5C7.4 6.8 10.2 3.6 13.4 4.4c1.5-2.2 4.9-1.5 4.9 1.3 1.6 1.4 1.5 4.2.5 5.8z" fill="#2FB24C" stroke="none" />
+      <path d="M12.8 4.7c.8.9 2.4 1 3.3.1" stroke="#FDD835" strokeWidth="1.2" fill="none" strokeLinecap="round" />
+      {/* sleigh body: low back on the right, tall curled front on the left */}
+      <path
+        d="M29.5 11v6.4c0 2.1-1.5 3.6-3.6 3.6H11.4c-3.4 0-5.6-2.4-6.2-5.8l-.9-4.8c-.4-2.2.9-3.7 2.7-3.5 1.7.2 2.2 2.2.8 2.8 1.4 1.2 3 1.3 4.6 1.3z"
+        fill="#E8323C"
+        stroke="none"
+      />
+      <path d="M12.4 11h17.1" stroke="#FDD835" strokeWidth="1.4" strokeLinecap="round" />
+      <path d="M9 15.6h17" stroke="#B71C1C" strokeWidth="1.2" strokeLinecap="round" opacity=".7" />
+      {/* runners */}
+      <path
+        d="M12.5 21v2.8M24.5 21v2.8M30.2 23.8H6.4c-3.4 0-4.6-3.4-2.6-5M30.2 23.8c1.2 0 1.3-1.7 0-1.7"
+        stroke="#FDD835"
+        strokeWidth="1.6"
+        fill="none"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  ),
+};
 
 function Lights({ colors }) {
   // enough bulbs for a very wide screen; the extra ones are cut off
@@ -127,48 +100,34 @@ function Lights({ colors }) {
   );
 }
 
-export default function HolidayDecor() {
-  const router = useRouter();
-  const [theme, setTheme] = useState(null);
+// wavy menu-button lines (Christmas): red, green, red
+const wave = (color) =>
+  `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='26' height='6'%3E%3Cpath d='M1 3c2-2.6 4-2.6 6 0s4 2.6 6 0 4-2.6 6 0 4 2.6 6 0' stroke='%23${color}' stroke-width='2.2' fill='none' stroke-linecap='round'/%3E%3C/svg%3E")`;
 
+export default function HolidayDecor({ theme }) {
+  // the theme's header styling hangs off <html data-holiday="...">
   useEffect(() => {
-    if (!router.isReady) return undefined;
-    const asked = String(router.query.theme || "").toLowerCase();
-    try {
-      if (asked === "auto") localStorage.removeItem(PREVIEW_KEY);
-      else if (asked === "off" || HOLIDAY_THEMES[asked]) localStorage.setItem(PREVIEW_KEY, asked);
-    } catch {}
-    const check = () => {
-      let preview = null;
-      try {
-        preview = localStorage.getItem(PREVIEW_KEY);
-      } catch {}
-      setTheme((old) => {
-        const next = pickTheme(preview);
-        return old?.id === next?.id ? old : next;
-      });
+    const html = document.documentElement;
+    if (theme) html.dataset.holiday = theme.id;
+    else delete html.dataset.holiday;
+    return () => {
+      delete html.dataset.holiday;
     };
-    check();
-    // turns itself off (or on) at the scheduled minute, even on an open page
-    const t = setInterval(check, 60 * 1000);
-    return () => clearInterval(t);
-  }, [router.isReady, router.query.theme]);
+  }, [theme]);
 
   if (!theme) return null;
-  // keep checkout calm: lights only, nothing moving over the card form
-  const showParticles = router.pathname !== "/checkout";
 
   return (
     <>
-      <Lights colors={theme.lights} />
-      {showParticles && <Particles theme={theme} />}
+      {theme.lights && <Lights colors={theme.lights} />}
       <style jsx global>{`
+        /* ---- string of lights ---- */
         .hd-lights {
           position: absolute;
           left: 0;
           right: 0;
-          /* just under every sticky bar (header, phone Deals bar, menu
-             category bar): the site keeps their total in --header-offset */
+          /* just under every sticky bar (header, menu category bar): the
+             site keeps their total in --header-offset */
           top: var(--header-offset, 100%);
           height: 22px;
           display: flex;
@@ -212,8 +171,8 @@ export default function HolidayDecor() {
           /* the little socket on top */
           content: "";
           position: absolute;
-          left: 1px;
-          top: -3px;
+          left: 0;
+          top: -4px;
           width: 6px;
           height: 4px;
           border-radius: 1px;
@@ -230,53 +189,43 @@ export default function HolidayDecor() {
             box-shadow: 0 0 2px 0 var(--c);
           }
         }
-        .hd-particles {
-          position: fixed;
-          inset: 0;
-          overflow: hidden;
-          pointer-events: none;
-          z-index: -1; /* behind the header's buttons, over the page */
-        }
-        .hd-p {
-          position: absolute;
-          top: 0;
-          opacity: 0.85;
-          will-change: transform;
-          animation: hd-fall linear infinite;
-          filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.25));
-        }
-        .hd-particles--rise .hd-p {
-          animation-name: hd-rise;
-        }
-        @keyframes hd-fall {
-          0% {
-            transform: translate3d(0, -40px, 0) rotate(0deg);
-          }
-          50% {
-            transform: translate3d(var(--sway), 50vh, 0) rotate(calc(var(--spin) / 2));
-          }
-          100% {
-            transform: translate3d(0, 105vh, 0) rotate(var(--spin));
-          }
-        }
-        @keyframes hd-rise {
-          0% {
-            transform: translate3d(0, 105vh, 0) rotate(-10deg);
-          }
-          50% {
-            transform: translate3d(var(--sway), 50vh, 0) rotate(10deg);
-          }
-          100% {
-            transform: translate3d(0, -40px, 0) rotate(-10deg);
-          }
-        }
         @media (prefers-reduced-motion: reduce) {
-          .hd-particles {
-            display: none;
-          }
           .hd-bulb {
             animation: none;
           }
+        }
+
+        /* ---- Christmas: logo (pieces are tagged in public/storelogoRSP.svg; the
+           build prefixes those names, so match the end) ---- */
+        html[data-holiday="christmas"] .header-logo-mark [class$="lg-tri1"],
+        html[data-holiday="christmas"] .header-logo-mark [class$="lg-tri3"],
+        html[data-holiday="christmas"] .header-logo-mark [class$="lg-l2"] {
+          fill: #2fb24c;
+        }
+        html[data-holiday="christmas"] .header-logo-mark [class$="lg-tri2"],
+        html[data-holiday="christmas"] .header-logo-mark [class$="lg-l1"],
+        html[data-holiday="christmas"] .header-logo-mark [class$="lg-l3"] {
+          fill: #e8323c;
+        }
+        html[data-holiday="christmas"] .header-logo-mark [class$="lg-crust"] {
+          fill: #fff; /* stays put instead of the random hover colour */
+        }
+        html[data-holiday="christmas"] .header-logo-mark [class$="lg-cane"] {
+          opacity: 1; /* candy-cane outline */
+        }
+
+        /* ---- Christmas: wavy menu button, red / green / red ---- */
+        html[data-holiday="christmas"] .header-hamburger__bar {
+          width: 26px;
+          height: 6px;
+          border-radius: 0;
+          background: ${wave("E8323C")} no-repeat center / 26px 6px;
+        }
+        html[data-holiday="christmas"] .header-hamburger__bar:nth-child(2) {
+          background-image: ${wave("2FB24C")};
+        }
+        html[data-holiday="christmas"] .header-hamburger {
+          gap: 2px;
         }
       `}</style>
     </>

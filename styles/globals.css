@@ -1062,6 +1062,9 @@ a.header-seg--cart { text-decoration: none; color: #fff; }
   --logo-dark:  #0a0606;
   --logo-light: #ffffff;
 }
+/* candy-cane outline inside the logo file: only the Christmas theme shows it
+   (components/HolidayDecor.js) */
+.header-logo-mark [class$="lg-cane"] { opacity: 0; } /* the build prefixes the name */
 
 .header-seg--logo:hover .header-logo-mark {
   transform: scale(1.05);

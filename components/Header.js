@@ -9,7 +9,7 @@ import DeliveryIcon from "../public/deliveryRSP.svg";
 import HomeIcon from "../public/homeRSP.svg";
 import StoreLogo from "../public/storelogoRSP.svg";
 import HeaderOrnaments from "./HeaderOrnaments";
-import HolidayDecor from "./HolidayDecor";
+import HolidayDecor, { CART_ICONS, useHolidayTheme } from "./HolidayDecor";
 import OrderSettingsAside from "./OrderSettingsAside";
 import { dealSections } from "../utils/dealCatalog";
 
@@ -328,6 +328,8 @@ export default function Header() {
   // (not the wrapping Link) because .header-logo-mark declares --logo-light
   // itself — a value set on an ancestor would be overridden by that.
   const logoRef = useRef(null);
+  // holiday look for the header (utils/holidayThemes.js), null most of the year
+  const holiday = useHolidayTheme();
   const handleLogoEnter = () => {
     const hue = Math.floor(Math.random() * 360);
     if (logoRef.current) {
@@ -406,13 +408,13 @@ export default function Header() {
               </button>
 
               <Link href="/cart" className="header-seg header-seg--cart" aria-label="Cart">
-                <CartToggle />
-                <div className="header-cart__label">CART</div>
+                <CartToggle icon={CART_ICONS[holiday?.cart?.icon] || null} />
+                <div className="header-cart__label">{holiday?.cart?.label || "Cart"}</div>
               </Link>
             </div>
           </div>
         </div>
-        <HolidayDecor />
+        <HolidayDecor theme={holiday} />
       </header>
 
       {/* Always rendered (not conditionally, per mobileNavOpen) so the
