@@ -197,18 +197,16 @@ export default function HolidayDecor({ theme }) {
 
         /* ---- Christmas: logo (pieces are tagged in public/storelogoRSP.svg; the
            build prefixes those names, so match the end) ---- */
-        html[data-holiday="christmas"] .header-logo-mark [class$="lg-tri1"],
-        html[data-holiday="christmas"] .header-logo-mark [class$="lg-tri3"],
-        html[data-holiday="christmas"] .header-logo-mark [class$="lg-l2"] {
-          fill: #2fb24c;
+        /* snow-white letters, red pizza, green crust (fixed colours, so the
+           random hover colour doesn't show) */
+        html[data-holiday="christmas"] .header-logo-mark [class*="lg-l"] {
+          fill: #fff7ea;
         }
-        html[data-holiday="christmas"] .header-logo-mark [class$="lg-tri2"],
-        html[data-holiday="christmas"] .header-logo-mark [class$="lg-l1"],
-        html[data-holiday="christmas"] .header-logo-mark [class$="lg-l3"] {
+        html[data-holiday="christmas"] .header-logo-mark [class*="lg-tri"] {
           fill: #e8323c;
         }
         html[data-holiday="christmas"] .header-logo-mark [class$="lg-crust"] {
-          fill: #fff; /* stays put instead of the random hover colour */
+          fill: #2fb24c;
         }
         html[data-holiday="christmas"] .header-logo-mark [class$="lg-cane"] {
           opacity: 1; /* candy-cane outline */
