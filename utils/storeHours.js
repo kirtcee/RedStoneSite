@@ -20,6 +20,17 @@ export const HOURS = {
   6: { open: H(11), close: H(22) },
 };
 
+// Different hours on particular days (holidays). Store-time date ->
+// { open, close } in minutes, like HOURS. Takes priority over the weekday
+// hours for that date (a kitchen "closed day" still wins). `label` names the
+// day in the posted hours list (shown from 14 days before until the day
+// ends). Old dates can be deleted any time; they're ignored once past.
+export const SPECIAL_HOURS = {
+  "2026-12-24": { open: H(11), close: H(23), label: "Christmas Eve" },
+  "2026-12-25": { open: H(11), close: H(23), label: "Christmas Day" },
+  "2026-12-31": { open: H(11), close: H(23), label: "New Year's Eve" },
+};
+
 // "Order now" closes this long before closing time, so the food is ready
 // before the doors lock.
 export const LAST_ORDER_BEFORE_CLOSE = 15;
@@ -118,7 +129,7 @@ export function isClosedDate(date) {
 
 export function hoursFor(date) {
   if (CLOSED_DATES.has(date)) return null;
-  return HOURS[weekdayOf(date)] || null;
+  return SPECIAL_HOURS[date] || HOURS[weekdayOf(date)] || null;
 }
 
 // Can a customer place an "order now" right now?
@@ -196,7 +207,23 @@ export function hoursSummary() {
     if (last && last.hours === text) last.to = d;
     else rows.push({ from: d, to: d, hours: text });
   }
-  return rows.map((r) => ({ days: r.from === r.to ? short[r.from] : `${short[r.from]} to ${short[r.to]}`, hours: r.hours }));
+  const week = rows.map((r) => ({ days: r.from === r.to ? short[r.from] : `${short[r.from]} to ${short[r.to]}`, hours: r.hours }));
+  // upcoming special days (SPECIAL_HOURS) after the regular week
+  const today = torontoParts().date;
+  const until = addDays(today, 14);
+  const special = Object.keys(SPECIAL_HOURS)
+    .filter((date) => date >= today && date <= until)
+    .sort()
+    .map((date) => {
+      const h = SPECIAL_HOURS[date];
+      const [y, m, d] = date.split("-").map(Number);
+      const day = new Date(Date.UTC(y, m - 1, d)).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+      return {
+        days: h.label ? `${h.label} (${day})` : day,
+        hours: CLOSED_DATES.has(date) ? "Closed" : `${formatClock(h.open)} to ${formatClock(h.close)}`,
+      };
+    });
+  return [...week, ...special];
 }
 
 // The first time an order can be scheduled for (today or a later day).
