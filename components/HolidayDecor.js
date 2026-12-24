@@ -205,15 +205,16 @@ export default function HolidayDecor({ theme }) {
         html[data-holiday="christmas"] .header-logo-mark [class$="lg-l2"] {
           fill: #2fb24c;
         }
-        /* slices and crust: red and green stripes (a striped layer inside the
-           logo file). The pieces under it go red, with no random hover colour
-           peeking out at the edges. */
-        html[data-holiday="christmas"] .header-logo-mark [class*="lg-tri"],
-        html[data-holiday="christmas"] .header-logo-mark [class$="lg-crust"] {
+        /* pizza: each slice with its crust, top to bottom red, green, red */
+        html[data-holiday="christmas"] .header-logo-mark [class$="lg-tri1"],
+        html[data-holiday="christmas"] .header-logo-mark [class$="lg-crust1"],
+        html[data-holiday="christmas"] .header-logo-mark [class$="lg-tri3"],
+        html[data-holiday="christmas"] .header-logo-mark [class$="lg-crust3"] {
           fill: #e8323c;
         }
-        html[data-holiday="christmas"] .header-logo-mark [class$="lg-stripes"] {
-          opacity: 1;
+        html[data-holiday="christmas"] .header-logo-mark [class$="lg-tri2"],
+        html[data-holiday="christmas"] .header-logo-mark [class$="lg-crust2"] {
+          fill: #2fb24c;
         }
         html[data-holiday="christmas"] .header-logo-mark [class$="lg-cane"] {
           opacity: 1; /* candy-cane outline */
