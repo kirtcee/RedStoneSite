@@ -197,10 +197,17 @@ export default function HolidayDecor({ theme }) {
 
         /* ---- Christmas: logo (pieces are tagged in public/storelogoRSP.svg; the
            build prefixes those names, so match the end) ---- */
-        /* letters, slices and crust: red and green stripes (a striped layer
-           inside the logo file). The pieces under it go red, with no random
-           hover colour peeking out at the edges. */
-        html[data-holiday="christmas"] .header-logo-mark [class*="lg-l"],
+        /* words: RED red, STONE green, PIZZA red */
+        html[data-holiday="christmas"] .header-logo-mark [class$="lg-l1"],
+        html[data-holiday="christmas"] .header-logo-mark [class$="lg-l3"] {
+          fill: #e8323c;
+        }
+        html[data-holiday="christmas"] .header-logo-mark [class$="lg-l2"] {
+          fill: #2fb24c;
+        }
+        /* slices and crust: red and green stripes (a striped layer inside the
+           logo file). The pieces under it go red, with no random hover colour
+           peeking out at the edges. */
         html[data-holiday="christmas"] .header-logo-mark [class*="lg-tri"],
         html[data-holiday="christmas"] .header-logo-mark [class$="lg-crust"] {
           fill: #e8323c;
