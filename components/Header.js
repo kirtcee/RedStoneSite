@@ -9,6 +9,7 @@ import DeliveryIcon from "../public/deliveryRSP.svg";
 import HomeIcon from "../public/homeRSP.svg";
 import StoreLogo from "../public/storelogoRSP.svg";
 import HeaderOrnaments from "./HeaderOrnaments";
+import HolidayDecor from "./HolidayDecor";
 import OrderSettingsAside from "./OrderSettingsAside";
 import { dealSections } from "../utils/dealCatalog";
 
@@ -411,6 +412,7 @@ export default function Header() {
             </div>
           </div>
         </div>
+        <HolidayDecor />
       </header>
 
       {/* Always rendered (not conditionally, per mobileNavOpen) so the
