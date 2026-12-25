@@ -56,6 +56,8 @@ function activityText(e) {
       return `Printer checked in. A ${what} was waiting.`;
     case "sent":
       return `Sent the ${what} to ${printedBy(e.by)} (${e.type === "text/plain" ? "plain text" : "picture"}, ${Math.round((e.bytes || 0) / 1024)} KB).`;
+    case "sent again":
+      return `Sent the ${what} again to ${printedBy(e.by)}: the printer never said the first one printed, so it's marked REPRINT.`;
     case "result":
       return String(e.code || "").startsWith("2") ? "Printer says: printed OK." : `Printer says it couldn't print: ${e.code}`;
     case "taken":

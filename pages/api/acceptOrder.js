@@ -5,7 +5,9 @@
 // +5 / -5 taps), takes the money held on a card order, then emails the
 // customer their confirmation + receipt. The customer's confirmation page
 // switches from "waiting for the store" to "confirmed" on its own.
-// Safe to repeat: a second Accept changes nothing.
+// Safe to repeat: a second Accept changes nothing. Accept claims the order
+// in a transaction first (acceptLockMs), so two taps at once, or two
+// tablets, can't both take the money, print a ticket and send the email.
 import { adminDb, adminSetupProblem } from "../../utils/firebaseAdmin";
 import { FieldValue, Timestamp } from "firebase-admin/firestore";
 import { verifyStaff, validOrderId } from "../../utils/staffAuth";
@@ -17,12 +19,18 @@ import { autoPrintOnAccept } from "../../utils/printerServer";
 
 const reject = (res, status, reason) => res.status(status).json({ ok: false, reason });
 
+// How long one Accept keeps the order to itself. Longer than the slowest
+// card capture (Stripe: 12 s timeout, 2 retries), so a slow one isn't
+// overtaken; a crashed one frees the order after this.
+const ACCEPT_LOCK_MS = 60000;
+
 // Saved on the order so the kitchen shows it as a note (and so the reason
 // can be looked up later). Never throws.
 async function noteAcceptError(ref, reason) {
   try {
     await ref.update({
       acceptingAt: FieldValue.delete(),
+      acceptLockMs: FieldValue.delete(), // "Try Accept again" can go straight away
       acceptError: { reason: String(reason || "error").slice(0, 120), at: Timestamp.now() },
     });
   } catch {}
@@ -38,15 +46,25 @@ async function handle(req, res) {
   if (!validOrderId(orderId)) return reject(res, 400, "bad_order_id");
 
   const ref = adminDb.collection("orders").doc(orderId);
-  const snap = await ref.get();
-  if (!snap.exists) return reject(res, 404, "not_found");
-  const order = snap.data();
-  if (order.cancelled) return reject(res, 400, "order_cancelled");
-  if (order.acceptedAt) return res.status(200).json({ ok: true, already: true });
-
-  // Shared "being accepted" mark: the kitchen stops ringing for this order
-  // on every tablet, and any earlier problem note is cleared.
-  await ref.update({ acceptingAt: FieldValue.serverTimestamp(), acceptError: FieldValue.delete() }).catch(() => {});
+  // Claim the order (all in one go, so only one Accept gets past here).
+  // The shared "being accepted" mark also stops the ringing on every tablet
+  // and clears any earlier problem note.
+  const claim = await adminDb.runTransaction(async (tx) => {
+    const d = await tx.get(ref);
+    if (!d.exists) return { status: "not_found" };
+    const o = d.data();
+    if (o.cancelled) return { status: "cancelled" };
+    if (o.acceptedAt) return { status: "already" };
+    if (Date.now() - (Number(o.acceptLockMs) || 0) < ACCEPT_LOCK_MS) return { status: "in_progress" };
+    tx.update(ref, { acceptingAt: FieldValue.serverTimestamp(), acceptLockMs: Date.now(), acceptError: FieldValue.delete() });
+    return { status: "go", order: o };
+  });
+  if (claim.status === "not_found") return reject(res, 404, "not_found");
+  if (claim.status === "cancelled") return reject(res, 400, "order_cancelled");
+  // accepted already, or another Accept is busy with it: nothing more to do
+  // here (the kitchen screen updates when that one finishes)
+  if (claim.status !== "go") return res.status(200).json({ ok: true, already: true, inProgress: claim.status === "in_progress" });
+  const { acceptLockMs: _lock, ...order } = claim.order;
 
   // take the money held on the card first; if that fails, don't accept
   const cap = await captureCardOrder(order);
@@ -64,11 +82,12 @@ async function handle(req, res) {
     ...(order.cardStatus === "held" ? { cardStatus: "captured" } : {}),
     acceptingAt: FieldValue.delete(),
     acceptError: FieldValue.delete(),
+    acceptLockMs: FieldValue.delete(),
   };
   await ref.update(patch);
 
   // confirmation + receipt email with the confirmed time (never blocks Accept)
-  const { acceptingAt: _a, acceptError: _e, ...kept } = { ...order, ...patch }; // (no delete markers)
+  const { acceptingAt: _a, acceptError: _e, acceptLockMs: _l, ...kept } = { ...order, ...patch }; // (no delete markers)
   const fresh = { ...kept, pickupTime: Timestamp.fromMillis(readyMs) };
   // kitchen ticket on the Star printer (kitchen Settings > Printer), then the email
   await autoPrintOnAccept(fresh, orderId);

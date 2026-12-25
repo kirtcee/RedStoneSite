@@ -38,7 +38,9 @@ async function recoverStuck() {
   await Promise.all(
     snap.docs
       .filter((d) => now - (d.data().sentMs || now) > STUCK_MS)
-      .map((d) => d.ref.update({ status: (d.data().attempts || 0) < MAX_ATTEMPTS ? "queued" : "failed", code: "no answer" }))
+      // reprint: true labels the ticket, since the first one may well have
+      // printed and only the printer's "done" got lost
+      .map((d) => d.ref.update({ status: (d.data().attempts || 0) < MAX_ATTEMPTS ? "queued" : "failed", code: "no answer", reprint: true }))
   );
 }
 
@@ -147,7 +149,7 @@ export default async function handler(req, res) {
         body =
           type === "text/plain"
             ? Buffer.from(ticketText(o.data(), o.id), "utf8")
-            : ticketPng(o.data(), o.id, { copy: job.copy });
+            : ticketPng(o.data(), o.id, { copy: job.reprint ? "REPRINT: may be a duplicate" : job.copy });
       }
       // Hand it out only once: if the printer and the kitchen app both ask
       // for the same ticket, only the first gets it (no double prints).
@@ -169,7 +171,7 @@ export default async function handler(req, res) {
         await logEvent({ what: "taken", job: job.id, by });
         return res.status(404).end();
       }
-      await logEvent({ what: "sent", job: job.id, kind: job.kind, type, asked: asked || null, bytes: body.length, by });
+      await logEvent({ what: job.reprint ? "sent again" : "sent", job: job.id, kind: job.kind, type, asked: asked || null, bytes: body.length, by });
       res.setHeader("Content-Type", type);
       res.setHeader("Cache-Control", "no-store");
       return res.status(200).send(body);

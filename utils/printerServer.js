@@ -59,11 +59,16 @@ export function siteOrigin(req) {
 }
 
 // Put tickets in the queue. kind "order" needs orderId.
-export async function enqueuePrint({ kind = "order", orderId = null, copies = 1, reason = "manual" }) {
+// onceKey: tickets with the same key are only ever queued once (the jobs get
+// fixed names, and creating a name that exists fails), e.g. the automatic
+// ticket for an accepted order. Without it, every call queues new tickets
+// (test prints, "Print again").
+export async function enqueuePrint({ kind = "order", orderId = null, copies = 1, reason = "manual", onceKey = null }) {
   const n = Math.min(MAX_COPIES, Math.max(1, Number(copies) || 1));
   const batch = adminDb.batch();
   for (let i = 0; i < n; i++) {
-    batch.set(adminDb.collection("printJobs").doc(), {
+    const ref = onceKey ? adminDb.collection("printJobs").doc(`${onceKey}-${i + 1}`) : adminDb.collection("printJobs").doc();
+    batch[onceKey ? "create" : "set"](ref, {
       kind,
       orderId,
       reason,
@@ -74,7 +79,13 @@ export async function enqueuePrint({ kind = "order", orderId = null, copies = 1,
       createdMs: Date.now() + i / 100, // keeps copies together and in order
     });
   }
-  await batch.commit();
+  try {
+    await batch.commit();
+  } catch (e) {
+    // already queued once (Firestore "already exists" = code 6): not again
+    if (onceKey && (e?.code === 6 || /already exists/i.test(String(e?.message)))) return 0;
+    throw e;
+  }
   return n;
 }
 
@@ -86,7 +97,7 @@ export async function autoPrintOnAccept(order, orderId) {
     if (!s.autoPrint) return 0;
     const isDelivery = order?.serviceMethod === "Delivery";
     if (isDelivery ? !s.delivery : !s.carryout) return 0;
-    return await enqueuePrint({ kind: "order", orderId, copies: s.copies, reason: "accepted" });
+    return await enqueuePrint({ kind: "order", orderId, copies: s.copies, reason: "accepted", onceKey: `accepted-${orderId}` });
   } catch (e) {
     console.error("autoPrintOnAccept failed", orderId, e?.message);
     return 0;
