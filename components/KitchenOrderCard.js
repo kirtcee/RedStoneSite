@@ -13,7 +13,7 @@
 import { formatMoney } from "./Pricing";
 import { kitchenItemLines } from "./KitchenItem";
 import KitchenCancelOrder from "./KitchenCancelOrder";
-import { paymentLineFor, deliveryCheckText } from "../utils/orderRules";
+import { paymentLineFor, deliveryCheckText, savingsToShow } from "../utils/orderRules";
 import { TIME_STEP, acceptReadyMs, clockFor } from "../utils/orderTiming";
 import { clockText, addressText, addressDetailLines, customerBadges } from "../utils/orderText";
 
@@ -65,10 +65,10 @@ export function KitchenPrices({ order, className = "kp" }) {
   const posWithFee = pos && fees.deliveryCents > 0 && order.subtotalCents != null;
   return (
     <div className={className}>
-      {order.discountCents > 0 && (
+      {savingsToShow(order) > 0 && (
         <div className="kp-row">
           <span>Deal savings</span>
-          <span>-{money(order.discountCents)}</span>
+          <span>-{money(savingsToShow(order))}</span>
         </div>
       )}
       {order.subtotalCents != null && (

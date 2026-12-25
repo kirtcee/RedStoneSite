@@ -20,7 +20,7 @@
 // (emailStatus / emailError) for staff to see in the Firestore console.
 import { formatMoney, priceLineItem } from "../components/Pricing";
 import { comboItemLabel } from "./comboCatalog";
-import { STORE_ADDRESS, STORE_PHONE, TAX_RATE } from "./orderRules";
+import { STORE_ADDRESS, STORE_PHONE, TAX_RATE, savingsToShow } from "./orderRules";
 import { getNameAndSubtitle, orderRef, formatScheduleText, clockText, addressText, addressDetailLines } from "./orderText";
 
 const RESEND_URL = "https://api.resend.com/emails";
@@ -121,7 +121,7 @@ function emailFacts(order, id) {
         }`,
     lines,
     subtotal: order.subtotalCents || 0,
-    savings: order.discountCents || 0,
+    savings: savingsToShow(order), // 0 (hidden) when under 25% off
     delivery: isDelivery ? fees.deliveryCents || 0 : null,
     tax: fees.taxCents || 0,
     tip: fees.tipCents || 0,

@@ -11,7 +11,7 @@
 import { Receipt, wrapText } from "./receiptImage";
 import { kitchenItemLines } from "../components/KitchenItem";
 import { formatMoney } from "../components/Pricing";
-import { paymentLineFor, deliveryCheckText } from "./orderRules";
+import { paymentLineFor, deliveryCheckText, savingsToShow } from "./orderRules";
 import { orderRef, clockText, formatScheduleText, addressText, addressDetailLines, customerBadges } from "./orderText";
 
 const clockNow = () =>
@@ -126,7 +126,7 @@ export function ticketPng(order, id, { copy = null } = {}) {
   const fees = order.fees || {};
   r.text(`${count} total item${count === 1 ? "" : "s"}`);
   r.gap(4);
-  if (order.discountCents > 0) r.pair("Deal savings", `-${formatMoney(order.discountCents)}`);
+  if (savingsToShow(order)) r.pair("Deal savings", `-${formatMoney(savingsToShow(order))}`);
   // pays in store / at the door: the subtotal is what staff key into the POS
   // (pay at the door: food plus the delivery fee)
   const inPerson = !order.paid && order.cardStatus !== "held";

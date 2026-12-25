@@ -37,6 +37,17 @@ export function deliveryFeeForMinutes(minutes) {
 // coupons, before tax and the delivery fee.
 export const DELIVERY_MINIMUM_CENTS = 2000;
 
+// Deal savings are only shown (email, printed receipt, kitchen screen) when
+// they're a real chunk of the order: at least this % off the full food price.
+// A small saving ("saved $1 on $20") makes a deal look weak, so it's left off.
+// The prices themselves are unchanged either way.
+export const SHOW_SAVINGS_MIN_PERCENT = 25;
+export function savingsToShow(order) {
+  const saved = Number(order?.discountCents) || 0;
+  const full = saved + (Number(order?.subtotalCents) || 0); // subtotal is after the deal
+  return saved > 0 && saved * 100 >= SHOW_SAVINGS_MIN_PERCENT * full ? saved : 0;
+}
+
 // How much more (in cents) a delivery order needs; 0 when it's enough.
 export function deliveryShortfallCents(subtotalCents) {
   return Math.max(0, DELIVERY_MINIMUM_CENTS - (Number(subtotalCents) || 0));
