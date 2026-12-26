@@ -14,7 +14,8 @@
 import { deliveryCheckText } from "../utils/orderRules";
 import { formatMoney } from "./Pricing";
 import { kitchenItemLines } from "./KitchenItem";
-import KitchenCancelOrder from "./KitchenCancelOrder";
+import KitchenEditCancel from "./KitchenEditCancel";
+import { removedText } from "../utils/orderEdit";
 import { orderView, HEAD_COLORS, Icon, Detail, KitchenPrices } from "./KitchenOrderCard";
 import { TIME_STEP, clockFor } from "../utils/orderTiming";
 import { clockText, orderRef, addressDetailLines, customerBadges } from "../utils/orderText";
@@ -175,7 +176,7 @@ export default function KitchenOrderDetail({
           </div>
 
           <div className="kd-cancel">
-            <KitchenCancelOrder order={order} />
+            <KitchenEditCancel order={order} />
           </div>
         </aside>
       </div>

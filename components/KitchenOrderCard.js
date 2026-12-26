@@ -12,7 +12,8 @@
 //   purple = Scheduled for later (accepted)
 import { formatMoney } from "./Pricing";
 import { kitchenItemLines } from "./KitchenItem";
-import KitchenCancelOrder from "./KitchenCancelOrder";
+import KitchenEditCancel from "./KitchenEditCancel";
+import { removedText } from "../utils/orderEdit";
 import { paymentLineFor, deliveryCheckText, savingsToShow } from "../utils/orderRules";
 import { TIME_STEP, acceptReadyMs, clockFor } from "../utils/orderTiming";
 import { clockText, addressText, addressDetailLines, customerBadges } from "../utils/orderText";
@@ -333,6 +334,9 @@ export default function KitchenOrderCard({
           <KitchenPrices order={order} />
         </div>
         {extraPay && <div className="kc-extra">{extraPay}</div>}
+        {order.edits?.length > 0 && (
+          <div className="kc-edited">Edited, taken off:{"\n"}{order.edits.map((e) => removedText(e.removed)).join("\n")}</div>
+        )}
 
         <div className="kc-tools">
           <button type="button" className="kc-tool" onClick={() => onPrint(order)}>
@@ -343,7 +347,7 @@ export default function KitchenOrderCard({
               Not ready yet
             </button>
           )}
-          <KitchenCancelOrder order={order} />
+          <KitchenEditCancel order={order} />
         </div>
       </div>
 
@@ -546,6 +550,16 @@ export default function KitchenOrderCard({
         }
         .kc-total { padding: 12px 18px 2px; }
         .kc-extra { padding: 0 18px; font-size: 16px; font-weight: 600; color: #555; }
+        .kc-edited {
+          margin: 10px 18px 0;
+          padding: 8px 12px;
+          border-radius: 6px;
+          background: #fff8e1;
+          color: #8a5a00;
+          font-size: 16px;
+          font-weight: 700;
+          white-space: pre-line;
+        }
         .kc-tools {
           display: flex;
           flex-wrap: wrap;

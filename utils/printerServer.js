@@ -63,7 +63,8 @@ export function siteOrigin(req) {
 // fixed names, and creating a name that exists fails), e.g. the automatic
 // ticket for an accepted order. Without it, every call queues new tickets
 // (test prints, "Print again").
-export async function enqueuePrint({ kind = "order", orderId = null, copies = 1, reason = "manual", onceKey = null }) {
+// label: a line printed under the header (e.g. "UPDATED ORDER").
+export async function enqueuePrint({ kind = "order", orderId = null, copies = 1, reason = "manual", onceKey = null, label = null }) {
   const n = Math.min(MAX_COPIES, Math.max(1, Number(copies) || 1));
   const batch = adminDb.batch();
   for (let i = 0; i < n; i++) {
@@ -72,7 +73,7 @@ export async function enqueuePrint({ kind = "order", orderId = null, copies = 1,
       kind,
       orderId,
       reason,
-      copy: n > 1 ? `Copy ${i + 1} of ${n}` : null,
+      copy: [label, n > 1 ? `Copy ${i + 1} of ${n}` : null].filter(Boolean).join(", ") || null,
       status: "queued",
       attempts: 0,
       createdAt: FieldValue.serverTimestamp(),
@@ -87,6 +88,22 @@ export async function enqueuePrint({ kind = "order", orderId = null, copies = 1,
     throw e;
   }
   return n;
+}
+
+// A fresh ticket after the kitchen edits an order that already printed
+// (pages/api/editOrder.js), marked so the old one can be binned. Same
+// auto-print settings as Accept. Never throws.
+export async function printEditedOrder(order, orderId) {
+  try {
+    const s = await getPrinterSettings();
+    if (!s.autoPrint) return 0;
+    const isDelivery = order?.serviceMethod === "Delivery";
+    if (isDelivery ? !s.delivery : !s.carryout) return 0;
+    return await enqueuePrint({ kind: "order", orderId, copies: 1, reason: "edited", label: "UPDATED ORDER: replaces the last ticket" });
+  } catch (e) {
+    console.error("printEditedOrder failed", orderId, e?.message);
+    return 0;
+  }
 }
 
 // Called when an order is accepted (pages/api/acceptOrder.js). Never throws:

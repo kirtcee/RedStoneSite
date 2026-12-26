@@ -9,8 +9,10 @@ import { CANCEL_REASONS } from "../utils/cancelReasons";
 import { formatMoney } from "./Pricing";
 import KitchenSheet from "./KitchenSheet";
 
-export default function KitchenCancelOrder({ order }) {
-  const [open, setOpen] = useState(false);
+// startOpen / onClosed: opened straight away by the Edit | Cancel button
+// (components/KitchenEditCancel.js), which then hides it again.
+export default function KitchenCancelOrder({ order, startOpen = false, onClosed }) {
+  const [open, setOpen] = useState(startOpen);
   const [reason, setReason] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
@@ -20,6 +22,7 @@ export default function KitchenCancelOrder({ order }) {
     setOpen(false);
     setReason(null);
     setError(null);
+    onClosed?.();
   };
 
   const confirm = async () => {

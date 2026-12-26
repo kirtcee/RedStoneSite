@@ -120,7 +120,15 @@ export async function captureCardOrder(order) {
     const intent = await stripe.paymentIntents.retrieve(order.paymentIntentId);
     if (intent.status === "succeeded") return { ok: true };
     if (intent.status !== "requires_capture") return { ok: false, reason: `card_${intent.status}` };
-    await stripe.paymentIntents.capture(order.paymentIntentId, {}, { idempotencyKey: `capture-${order.paymentIntentId}` });
+    // the kitchen may have taken items off (pages/api/editOrder.js): take only
+    // the order's current total, and the rest of the hold is released
+    const want = Number(order.totalCents) || 0;
+    const partial = want > 0 && want < intent.amount_capturable;
+    await stripe.paymentIntents.capture(
+      order.paymentIntentId,
+      partial ? { amount_to_capture: want } : {},
+      { idempotencyKey: `capture-${order.paymentIntentId}${partial ? `-${want}` : ""}` }
+    );
     return { ok: true };
   } catch (e) {
     console.error("captureCardOrder failed", e?.code, e?.message);
